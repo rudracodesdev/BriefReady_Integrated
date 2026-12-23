@@ -833,7 +833,7 @@
   const API_BASE_KEY = 'briefready_api_base';
   const API_KEY_STORAGE = 'briefready_api_key';
   // Set this to your deployed Render backend URL (no trailing slash), e.g. 'https://briefready-api.onrender.com'
-  const DEPLOYED_API_BASE = '';
+  const DEPLOYED_API_BASE = 'https://briefready-integrated.onrender.com';
   const DEFAULT_API_BASE = DEPLOYED_API_BASE
     || ((typeof window !== 'undefined' && window.location && window.location.origin.startsWith('http') && window.location.port === '8000')
       ? window.location.origin
