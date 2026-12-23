@@ -1,0 +1,3390 @@
+(() => {
+  'use strict';
+
+  const PRODUCT_NAME = 'BriefReady';
+  const MAX_INPUT_LENGTH = 15000;
+  const SCHEMA_VERSION = 3;
+  const SAVE_KEY = 'briefready_studio_v3';
+  const LEGACY_KEYS = ['briefready_hq_3d_v2', 'briefready_hq_3d_v1'];
+  const THEME_KEY = 'briefready_theme_v1';
+
+  const CATEGORY = Object.freeze({
+    DELIVERABLE: 'DELIVERABLE',
+    PAGES_SCOPE: 'PAGES_SCOPE',
+    FEATURES: 'FEATURES',
+    CONDITIONAL_SCOPE: 'CONDITIONAL_SCOPE',
+    DEADLINE: 'DEADLINE',
+    CONTENT_OWNER: 'CONTENT_OWNER',
+    DEFINITION_OF_DONE: 'DEFINITION_OF_DONE',
+    BUDGET: 'BUDGET',
+    VAGUE_WORD: 'VAGUE_WORD'
+  });
+
+  const CATEGORY_LABELS = Object.freeze({
+    [CATEGORY.DELIVERABLE]: 'Deliverable',
+    [CATEGORY.PAGES_SCOPE]: 'Pages & Scope',
+    [CATEGORY.FEATURES]: 'Features',
+    [CATEGORY.CONDITIONAL_SCOPE]: 'Conditional Scope',
+    [CATEGORY.DEADLINE]: 'Deadline',
+    [CATEGORY.CONTENT_OWNER]: 'Content Owner',
+    [CATEGORY.DEFINITION_OF_DONE]: 'Definition of Done',
+    [CATEGORY.BUDGET]: 'Budget',
+    [CATEGORY.VAGUE_WORD]: 'Vague Language'
+  });
+
+  const STATUS = Object.freeze({
+    CONFIRMED: 'confirmed',
+    UNCLEAR: 'unclear',
+    MISSING: 'missing'
+  });
+
+  const BRIEF_FIELDS = Object.freeze([
+    { key: 'summary', label: 'Summary / Deliverable', cat: CATEGORY.DELIVERABLE },
+    { key: 'pages', label: 'Pages / Scope', cat: CATEGORY.PAGES_SCOPE },
+    { key: 'features', label: 'Features', cat: CATEGORY.FEATURES },
+    { key: 'budget', label: 'Budget', cat: CATEGORY.BUDGET },
+    { key: 'contentOwner', label: 'Content Ownership', cat: CATEGORY.CONTENT_OWNER },
+    { key: 'deadline', label: 'Timeline / Deadline', cat: CATEGORY.DEADLINE },
+    { key: 'definitionOfDone', label: 'Definition of Done', cat: CATEGORY.DEFINITION_OF_DONE }
+  ]);
+
+  const VAGUE_DICT = Object.freeze([
+    { w: 'modern', concept: 'visual_style', r: 'Subjective visual style without reference links.', c: 'Bold animated editorial site with custom graphics.', d: 'Clean standard layout using current spacing.' },
+    { w: 'clean', concept: 'visual_style', r: 'Style preference without brand benchmarks.', c: 'Magazine-grade typography and custom photos.', d: 'Uncluttered layout with neutral palette.' },
+    { w: 'professional', concept: 'visual_style', r: 'No tone or industry benchmark defined.', c: 'Enterprise design system and copywriting.', d: 'Consistent grid, contrast, and typography.' },
+    { w: 'quickly', concept: 'timeline_urgency', r: 'Urgent wording with no calendar deadline.', c: 'Live within 3-5 business days.', d: 'Delivered in 2-4 weeks once content arrives.' },
+    { w: 'asap', concept: 'timeline_urgency', r: 'No target launch date or milestone order.', c: 'Immediate start and delivery this week.', d: 'Scheduled in the next available sprint.' },
+    { w: 'soon', concept: 'timeline_urgency', r: 'Open-ended schedule invites slippage.', c: 'Before the end of this month.', d: 'Within 4-6 weeks.' },
+    { w: 'simple', concept: 'scope_complexity', r: 'Undefined scope—could be 1 page or 5 stripped pages.', c: 'Easy to use with full features intact.', d: 'Minimal static brochure with zero integrations.' },
+    { w: 'user-friendly', concept: 'usability', r: 'Missing user roles and core task flows.', c: 'Zero-training workflows with onboarding.', d: 'Clear navigation and readable forms.' },
+    { w: 'intuitive', concept: 'usability', r: 'Subjective usability claim without user flows.', c: 'Guided onboarding with zero learning curve.', d: 'Clean standard navigation.' },
+    { w: 'mobile friendly', concept: 'responsiveness', r: 'No device matrix or breakpoint priority.', c: 'Native-like custom mobile app feel.', d: 'Standard responsive layout.' },
+    { w: 'scalable', concept: 'architecture', r: 'No expected user load or traffic target.', c: 'Multi-region cloud architecture.', d: 'Standard single-server deployment.' },
+    { w: 'seamless', concept: 'integration_ux', r: 'No integration or UX benchmark specified.', c: 'Custom animated transitions & SSO.', d: 'Standard API & page flow.' }
+  ]);
+
+  const SAMPLES = Object.freeze({
+    proposal: 'Build a modern five-page website with login functionality. Finish quickly. We may add payments later.',
+    medium: '[FAKE SAMPLE DATA] Hi, we need a website for our bakery with Home, Menu, and Contact pages plus an inquiry form. Budget is $2,500. Needs to look professional and user-friendly. Launch soon! Reach me at owner@sweetcrumb.invalid or +1 (555) 019-2834.',
+    detailed: 'Project: B2B Consulting Site Redesign.\nPages (5): Home, About, Case Studies, Services, Contact.\nFeatures: Contact form with email notification, blog CMS, and newsletter signup.\nBudget: ₹1,80,000.\nDeadline: Launch by 15/06/2027.\nContent Owner: Our marketing team will provide all copy, brand guidelines, and photography.\nDefinition of Done: Deployed on Vercel, tested on mobile and desktop, analytics active.'
+  });
+
+  const MONTHS = {
+    jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+    apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+    aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9,
+    nov: 10, november: 10, dec: 11, december: 11
+  };
+
+  /* --------------------------------------------------------------------------
+     PARSER, PII MASKING, DATES, BUDGETS & REPLY LOOP
+     -------------------------------------------------------------------------- */
+  function clampInput(text) {
+    const s = typeof text === 'string' ? text : '';
+    if (s.length <= MAX_INPUT_LENGTH) return { text: s, truncated: false };
+    return { text: s.slice(0, MAX_INPUT_LENGTH), truncated: true };
+  }
+
+  function maskPII(text) {
+    const src = typeof text === 'string' ? text : '';
+    let maskedCount = 0;
+
+    let next = src.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, () => {
+      maskedCount++;
+      return '[EMAIL REDACTED]';
+    });
+
+    next = next.replace(/(?<![$₹€£A-Za-z0-9-])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,5}\)[\s.-]?|\d{2,5}[\s.-])\d{3,5}[\s.-]?\d{3,5}(?!\d)/g, m => {
+      const digits = m.replace(/\D/g, '');
+      if (digits.length < 7 || digits.length > 15) return m;
+      maskedCount++;
+      return '[PHONE REDACTED]';
+    });
+
+    return { text: next, maskedCount };
+  }
+
+  function classifyDate(dt, now) {
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((dt.getTime() - startOfToday.getTime()) / 86400000);
+    let urgency = 'ok';
+    if (diffDays < 0) urgency = 'past';
+    else if (diffDays <= 7) urgency = 'near';
+    return {
+      date: dt,
+      iso: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
+      diffDays,
+      urgency
+    };
+  }
+
+  function parseDateToken(str, now = new Date()) {
+    if (!str) return null;
+    const dmy = str.match(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b/);
+    if (dmy) {
+      const day = Number(dmy[1]);
+      const month = Number(dmy[2]) - 1;
+      let year = Number(dmy[3]);
+      if (year < 100) year += 2000;
+      if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+        const dt = new Date(year, month, day);
+        if (dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === day) {
+          return classifyDate(dt, now);
+        }
+      }
+    }
+
+    const dMonY = str.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*(?:,?\s*(\d{4}))?\b/i);
+    if (dMonY) {
+      const day = Number(dMonY[1]);
+      const month = MONTHS[dMonY[2].toLowerCase()];
+      const year = dMonY[3] ? Number(dMonY[3]) : now.getFullYear();
+      if (month !== undefined && day >= 1 && day <= 31) {
+        return classifyDate(new Date(year, month, day), now);
+      }
+    }
+
+    const monDY = str.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/i);
+    if (monDY) {
+      const month = MONTHS[monDY[1].toLowerCase()];
+      const day = Number(monDY[2]);
+      const year = monDY[3] ? Number(monDY[3]) : now.getFullYear();
+      if (month !== undefined && day >= 1 && day <= 31) {
+        return classifyDate(new Date(year, month, day), now);
+      }
+    }
+
+    return null;
+  }
+
+  function parseBudget(text) {
+    if (!text) return null;
+    const m = text.match(/(?:([$₹€£])\s?(\d[\d,]*(?:\.\d{1,2})?)|\b(USD|INR|EUR|GBP|Rs\.?)\s?(\d[\d,]*(?:\.\d{1,2})?))/i);
+    if (!m) return null;
+    const symbol = m[1] || m[3];
+    const rawNum = m[2] || m[4];
+    const amount = Number(rawNum.replace(/,/g, ''));
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    const codeMap = { '$': 'USD', '₹': 'INR', '€': 'EUR', '£': 'GBP', 'RS': 'INR', 'RS.': 'INR' };
+    const currency = codeMap[symbol.toUpperCase()] || symbol.toUpperCase();
+    return { raw: m[0].trim(), amount, currency };
+  }
+
+  function formatCurrency(amount, currency) {
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+    } catch {
+      return `${currency} ${amount}`;
+    }
+  }
+
+  function findSpan(text, quote) {
+    if (!quote) return { index: -1, length: 0, exact: false };
+    const idx = text.toLowerCase().indexOf(quote.toLowerCase());
+    return { index: idx, length: idx >= 0 ? quote.length : 0, exact: idx >= 0 };
+  }
+
+  function parseBrief(rawText, now = new Date()) {
+    const { text } = clampInput(rawText);
+    const items = [];
+    let idc = 1;
+
+    const push = (cat, label, status, quote, note, cPic = '', dPic = '', extra = {}) => {
+      const span = status !== STATUS.MISSING ? findSpan(text, quote) : { index: -1, length: 0, exact: false };
+      items.push({
+        id: `it_${idc++}`,
+        cat,
+        label,
+        status,
+        quote: quote || '',
+        spanIndex: span.index,
+        spanLength: span.length,
+        sourceType: status === STATUS.MISSING ? 'gap' : (span.exact ? 'exact_quote' : 'inferred'),
+        note,
+        cPic,
+        dPic,
+        ...extra
+      });
+    };
+
+    const deliv = text.match(/(?:build|create|need|want|project:|redesign)\s+[^.\n]{2,65}\b(?:website|site|app|store|e-?commerce|dashboard|portal|landing page|platform|redesign)\b/i);
+    if (deliv) push(CATEGORY.DELIVERABLE, 'Primary deliverable stated', STATUS.CONFIRMED, deliv[0].trim(), 'Explicitly named in source text.');
+    else push(CATEGORY.DELIVERABLE, 'Core deliverable type', STATUS.MISSING, '', 'No clear deliverable (website, app, store, landing page) specified.');
+
+    const pages = text.match(/pages?(?:\s*\(\d{1,3}\))?:\s*[^.\n]{1,120}|(?:home|about|menu|services|pricing|contact)(?:,\s*(?:home|about|menu|services|pricing|case studies|contact|\band\b\s*[a-z]{1,20})){1,8}|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,3})[\s-]+page(?:s|\s+website|\s+site)?\b/i);
+    if (pages) push(CATEGORY.PAGES_SCOPE, 'Page count or structure stated', STATUS.CONFIRMED, pages[0].trim(), 'Explicit page count or list found.');
+    else push(CATEGORY.PAGES_SCOPE, 'Page count & sitemap', STATUS.MISSING, '', 'Number of pages and sitemap omitted.', '5-8 pages with blog & pricing.', '1-3 page static site.');
+
+    const feats = text.match(/(?:features?:|plus\s+an?\s+|with\s+)[^.\n]{0,120}\b(?:forms?|cms|blog|newsletter|booking|login(?:\s+functionality)?|cart|stripe|auth|search|analytics|dashboard|notifications?)\b[^.\n]{0,80}/i);
+    if (feats) push(CATEGORY.FEATURES, 'Functional features stated', STATUS.CONFIRMED, feats[0].trim(), 'Interactive feature explicitly requested.');
+    else push(CATEGORY.FEATURES, 'Interactive features', STATUS.MISSING, '', 'Forms, login, CMS, or booking features unmentioned.', 'Forms, CMS, and third-party tools.', 'Static pages only.');
+
+    const maybeScope = text.match(/(?:we\s+)?may\s+(?:add|include|need)\s+[^.\n]{1,100}/i);
+    if (maybeScope) {
+      push(CATEGORY.CONDITIONAL_SCOPE, 'Tentative future feature', STATUS.UNCLEAR, maybeScope[0].trim(), 'Confirm whether this belongs in Phase 1 or Phase 2.', 'Included in initial launch budget.', 'Quoted separately as Phase 2.');
+    }
+
+    const budget = parseBudget(text);
+    if (budget) push(CATEGORY.BUDGET, `Budget stated (${formatCurrency(budget.amount, budget.currency)})`, STATUS.CONFIRMED, budget.raw, 'Budget amount extracted from source.', '', '', { budget });
+    else push(CATEGORY.BUDGET, 'Target budget', STATUS.MISSING, '', 'No budget or price range specified.');
+
+    const dateMatch = text.match(/(?:by|before|on|deadline:?|launch(?:\s+by)?)\s+(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*(?:,?\s*\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?)|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/i);
+    const parsedDate = dateMatch ? parseDateToken(dateMatch[0], now) : null;
+    if (dateMatch && parsedDate) {
+      const urgencyNote = parsedDate.urgency === 'past'
+        ? `Warning: ${parsedDate.iso} is in the past (${Math.abs(parsedDate.diffDays)} days ago).`
+        : parsedDate.urgency === 'near'
+          ? `Near deadline: ${parsedDate.iso} is only ${parsedDate.diffDays} day(s) away.`
+          : `Target date parsed (${parsedDate.iso}).`;
+      push(CATEGORY.DEADLINE, 'Concrete deadline stated', STATUS.CONFIRMED, dateMatch[0].trim(), urgencyNote, '', '', { deadlineInfo: parsedDate });
+    } else {
+      push(CATEGORY.DEADLINE, 'Target launch date', STATUS.MISSING, '', 'No exact calendar deadline provided.', 'Live next week.', 'Scheduled over 3-4 weeks.');
+    }
+
+    const owner = text.match(/(?:we|i|client|our\s+[a-z]{1,20}(?:\s+[a-z]{1,20})?)\s+will\s+provide\s+[^.\n]{1,120}/i);
+    if (owner) push(CATEGORY.CONTENT_OWNER, 'Content ownership stated', STATUS.CONFIRMED, owner[0].trim(), 'Copy & media ownership assigned.');
+    else push(CATEGORY.CONTENT_OWNER, 'Copy & media ownership', STATUS.MISSING, '', 'Unclear who supplies text and images.', 'Builder writes copy and sources media.', 'Client supplies final copy.');
+
+    const dod = text.match(/definition of done:\s*[^.\n]{1,140}|deployed on\s+[^.\n]{1,100}|live on our domain[^.\n]{0,80}/i);
+    if (dod) push(CATEGORY.DEFINITION_OF_DONE, 'Acceptance criteria stated', STATUS.CONFIRMED, dod[0].trim(), 'Sign-off condition provided.');
+    else push(CATEGORY.DEFINITION_OF_DONE, 'Definition of done', STATUS.MISSING, '', 'Testing and handoff criteria missing.', 'Includes domain, SEO, and revisions.', 'Delivery of working build files.');
+
+    const seenConcepts = new Set();
+    for (const entry of VAGUE_DICT) {
+      if (seenConcepts.has(entry.concept)) continue;
+      const m = text.match(new RegExp(`\\b${entry.w}\\b`, 'i'));
+      if (m) {
+        seenConcepts.add(entry.concept);
+        push(CATEGORY.VAGUE_WORD, `Ambiguous term: "${m[0]}"`, STATUS.UNCLEAR, m[0], entry.r, entry.c, entry.d, { concept: entry.concept });
+      }
+    }
+
+    const brief = {};
+    for (const f of BRIEF_FIELDS) {
+      const found = items.find(i => i.cat === f.cat && i.status === STATUS.CONFIRMED);
+      brief[f.key] = {
+        value: found ? found.quote : '',
+        confirmed: Boolean(found),
+        source: found ? 'extracted' : 'none'
+      };
+    }
+
+    const checklist = [];
+    let ci = 1;
+    items.filter(i => i.status === STATUS.CONFIRMED).forEach(i => {
+      checklist.push({ id: `ck_${ci++}`, text: `${i.label}: ${i.quote}`, done: false, conf: true });
+    });
+    items.filter(i => i.status === STATUS.MISSING).forEach(i => {
+      checklist.push({ id: `ck_${ci++}`, text: `Confirm ${i.label.toLowerCase()}`, done: false, conf: false });
+    });
+
+    return { items, brief, checklist };
+  }
+
+  function applyClientReplyToProject(project, rawReply, now = new Date()) {
+    const { text: reply } = clampInput(rawReply.trim());
+    if (!reply) return { ok: false, reason: 'empty' };
+
+    const snapshot = {
+      sourceText: project.sourceText || '',
+      rawUnmaskedText: project.rawUnmaskedText || '',
+      brief: structuredClone(project.brief),
+      items: structuredClone(project.items),
+      diffLog: [...(project.diffLog || [])],
+      scopeAlerts: [...(project.scopeAlerts || [])],
+      conflicts: [...(project.conflicts || [])]
+    };
+    project.undoStack = [...(project.undoStack || []).slice(-4), snapshot];
+
+    const baseSource = (project.sourceText || '').trim();
+    if (!project.originalSourceText) project.originalSourceText = baseSource;
+    const replyBlock = `\n\n--- Client Reply ---\n${reply}`;
+    const nextSource = clampInput(baseSource ? `${baseSource}${replyBlock}` : reply).text;
+    project.sourceText = nextSource;
+    project.rawUnmaskedText = project.rawUnmaskedText
+      ? clampInput(`${project.rawUnmaskedText.trim()}${replyBlock}`).text
+      : nextSource;
+
+    const diffs = [];
+    const conflicts = [];
+
+    const rules = [
+      { key: 'pages', cat: CATEGORY.PAGES_SCOPE, rx: /(\b\d{1,3}\s+pages?[^.\n]{0,100})/i },
+      { key: 'features', cat: CATEGORY.FEATURES, rx: /(features?:?[^.\n]{1,120}|booking form[^.\n]{0,80})/i },
+      { key: 'contentOwner', cat: CATEGORY.CONTENT_OWNER, rx: /((?:i|we|our\s+[a-z]{1,20})\s+will\s+provide[^.\n]{1,120})/i },
+      { key: 'definitionOfDone', cat: CATEGORY.DEFINITION_OF_DONE, rx: /((?:done means|live on)[^.\n]{1,120})/i }
+    ];
+
+    for (const r of rules) {
+      const m = reply.match(r.rx);
+      if (!m) continue;
+      const val = m[1].trim();
+      const cur = project.brief[r.key] || { value: '', confirmed: false, source: 'none' };
+      if (cur.confirmed && cur.value && cur.value.toLowerCase() !== val.toLowerCase()) {
+        conflicts.push(`${r.key}: Existing "${cur.value}" vs. Reply "${val}"`);
+      } else {
+        const prevLabel = cur.value || 'TO BE CONFIRMED';
+        project.brief[r.key] = { value: val, confirmed: true, source: 'reply' };
+        const ex = project.items.find(i => i.cat === r.cat);
+        if (ex) {
+          ex.status = STATUS.CONFIRMED;
+          ex.quote = val;
+          ex.sourceType = 'reply_quote';
+          ex.note = 'Confirmed via Client Reply.';
+        }
+        diffs.push(`${r.cat}: "${prevLabel}" → "${val}"`);
+      }
+    }
+
+    const dMatch = reply.match(/(?:by|before|on|deadline:?|launch(?:\s+by)?)\s+(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*(?:,?\s*\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?)|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/i);
+    if (dMatch) {
+      const parsed = parseDateToken(dMatch[0], now);
+      if (parsed) {
+        const cur = project.brief.deadline;
+        const val = dMatch[0].trim();
+        if (cur?.confirmed && cur.value && cur.value.toLowerCase() !== val.toLowerCase()) {
+          conflicts.push(`deadline: Existing "${cur.value}" vs. Reply "${val}"`);
+        } else {
+          project.brief.deadline = { value: val, confirmed: true, source: 'reply' };
+          const ex = project.items.find(i => i.cat === CATEGORY.DEADLINE);
+          if (ex) {
+            ex.status = STATUS.CONFIRMED;
+            ex.quote = val;
+            ex.sourceType = 'reply_quote';
+            ex.deadlineInfo = parsed;
+            ex.note = parsed.urgency === 'past' ? `Warning: ${parsed.iso} is in the past.` : `Confirmed via Client Reply (${parsed.iso}).`;
+          }
+          diffs.push(`DEADLINE: "${cur?.value || 'TO BE CONFIRMED'}" → "${val}"`);
+        }
+      }
+    }
+
+    const replyBudget = parseBudget(reply);
+    if (replyBudget) {
+      const cur = project.brief.budget;
+      const origBudget = cur?.confirmed ? parseBudget(cur.value) : null;
+      if (origBudget && (origBudget.amount !== replyBudget.amount || origBudget.currency !== replyBudget.currency)) {
+        conflicts.push(`budget: Existing "${cur.value}" vs. Reply "${replyBudget.raw}"`);
+      } else if (!cur?.confirmed) {
+        project.brief.budget = { value: replyBudget.raw, confirmed: true, source: 'reply' };
+        const ex = project.items.find(i => i.cat === CATEGORY.BUDGET);
+        if (ex) {
+          ex.status = STATUS.CONFIRMED;
+          ex.quote = replyBudget.raw;
+          ex.sourceType = 'reply_quote';
+          ex.budget = replyBudget;
+        }
+        diffs.push(`BUDGET: "TO BE CONFIRMED" → "${replyBudget.raw}"`);
+      }
+    }
+
+    const orig = project.originalSourceText || project.sourceText || '';
+    const scopePatterns = [
+      { rx: /\b(?:payments?|stripe|checkout|billing)\b/i, msg: 'New payment / checkout functionality requested.' },
+      { rx: /\b(?:admin\s+dashboard|admin\s+panel|cms\s+dashboard)\b/i, msg: 'New admin dashboard deliverable requested.' },
+      { rx: /\b(?:mobile\s+app|ios|android)\b/i, msg: 'New mobile app scope mentioned.' },
+      { rx: /\b(?:e-?commerce|shopping\s+cart)\b/i, msg: 'New e-commerce scope mentioned.' }
+    ];
+    const scopeAlerts = [];
+    for (const sp of scopePatterns) {
+      if (sp.rx.test(reply) && !sp.rx.test(orig)) scopeAlerts.push(sp.msg);
+    }
+
+    project.conflicts = conflicts;
+    project.scopeAlerts = scopeAlerts;
+    project.diffLog = diffs.length ? diffs : ['No non-conflicting fields updated.'];
+
+    return { ok: true, diffs, conflicts, scopeAlerts };
+  }
+
+  function undoLastReply(project) {
+    if (!project.undoStack || !project.undoStack.length) return false;
+    const prev = project.undoStack.pop();
+    project.sourceText = prev.sourceText ?? project.sourceText;
+    project.rawUnmaskedText = prev.rawUnmaskedText ?? project.rawUnmaskedText;
+    project.brief = prev.brief;
+    project.items = prev.items;
+    project.diffLog = prev.diffLog;
+    project.scopeAlerts = prev.scopeAlerts;
+    project.conflicts = prev.conflicts;
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+     CLARITY SUMMARY & EXPORTS
+     -------------------------------------------------------------------------- */
+  function computeClaritySummary(project) {
+    const items = Array.isArray(project?.items) ? project.items : [];
+    const brief = project?.brief || {};
+    const confirmedCount = items.filter(i => i.status === STATUS.CONFIRMED).length;
+    const unclearCount = items.filter(i => i.status === STATUS.UNCLEAR).length;
+    const missingCount = items.filter(i => i.status === STATUS.MISSING).length;
+    const coreTotal = BRIEF_FIELDS.length;
+    const coreConfirmed = BRIEF_FIELDS.filter(f => {
+      const entry = brief[f.key];
+      return entry && entry.confirmed && entry.value && entry.value.trim().length > 0;
+    }).length;
+    const ratio = coreTotal > 0 ? Math.round((coreConfirmed / coreTotal) * 100) : 0;
+
+    let band = 'Needs Clarification';
+    let tone = 'miss';
+    if (project?.backendMeta && typeof project.backendMeta.risk_level === 'string') {
+      const rl = project.backendMeta.risk_level.toLowerCase();
+      const sc = project.backendMeta.readiness_score;
+      const scoreSuffix = typeof sc === 'number' ? ` · ${sc}/100` : '';
+      if (rl === 'low') {
+        band = `LOW RISK${scoreSuffix}`;
+        tone = 'conf';
+      } else if (rl === 'medium') {
+        band = `MEDIUM RISK${scoreSuffix}`;
+        tone = 'unc';
+      } else {
+        band = `HIGH RISK${scoreSuffix}`;
+        tone = 'miss';
+      }
+      return {
+        confirmedCount,
+        unclearCount,
+        missingCount,
+        coreConfirmed,
+        coreTotal,
+        ratio: typeof sc === 'number' ? Math.max(0, Math.min(100, sc)) : ratio,
+        band,
+        tone
+      };
+    }
+
+    if (coreConfirmed >= 5 && unclearCount <= 1 && missingCount <= 1) {
+      band = 'Well Scoped';
+      tone = 'conf';
+    } else if (coreConfirmed >= 3) {
+      band = 'Partially Scoped';
+      tone = 'unc';
+    }
+
+    return { confirmedCount, unclearCount, missingCount, coreConfirmed, coreTotal, ratio, band, tone };
+  }
+
+  const DISCLAIMER = `${PRODUCT_NAME} is a decision-support tool, not an autonomous authority on project scope. Unconfirmed fields require explicit client sign-off.`;
+
+  function sanitizeFilename(name) {
+    return (name || 'briefready-project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'briefready-project';
+  }
+
+  function escapeQuestionQuote(q) {
+    return String(q || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  }
+
+  function buildQuestionsText(project) {
+    const backendQs = Array.isArray(project?.backendMeta?.questions) ? project.backendMeta.questions : [];
+    const openBackendQs = backendQs.filter(q => (q.status || 'open') === 'open');
+    let b = [];
+    let s = [];
+
+    if (openBackendQs.length) {
+      b = openBackendQs.filter(q => (q.priority || '').toUpperCase() === 'P1').map(q => q.question_text);
+      s = openBackendQs.filter(q => (q.priority || '').toUpperCase() !== 'P1').map(q => q.question_text);
+    } else if (backendQs.length) {
+      b = [];
+      s = [];
+    } else {
+      const items = project.items || [];
+      const blockers = items.filter(i => i.status === STATUS.MISSING).map(i => `Please confirm: ${i.label}.`);
+      const secondary = items.filter(i => i.status === STATUS.UNCLEAR).map(i => `When you say "${escapeQuestionQuote(i.quote || i.label)}", what specific outcome or example do you mean?`);
+      b = blockers;
+      s = secondary;
+    }
+
+    if (!b.length && !s.length) {
+      if (openBackendQs.length === 0 && backendQs.length > 0) {
+        return `All clarification questions for ${project.name} have been answered or dismissed. You're ready to lock scope!`;
+      }
+      b = ['Are there any extra pages or requirements not listed yet?'];
+      s = ['Please share 1-2 reference websites that match your style.'];
+    }
+
+    const fmtList = (list, numbered = true) => list.map((q, i) => numbered ? `${i + 1}. ${q}` : `- ${q}`).join('\n');
+    const sections = [];
+    if (project.fmt === 'whatsapp') {
+      if (b.length) sections.push(`*MUST-ASK BLOCKERS (P1):*\n${fmtList(b, true)}`);
+      if (s.length) sections.push(`*FOLLOW-UP CLARIFICATIONS:*\n${fmtList(s, false)}`);
+      return `Hi! Before I send a quote & timeline for ${project.name}, could you confirm these?\n\n${sections.join('\n\n')}`;
+    }
+    if (project.fmt === 'slack') {
+      if (b.length) sections.push(`MUST-ASK BLOCKERS (P1)\n${fmtList(b, false)}`);
+      if (s.length) sections.push(`FOLLOW-UP CLARIFICATIONS\n${fmtList(s, false)}`);
+      return `${PRODUCT_NAME} Clarification Check (${project.name})\n\n${sections.join('\n\n')}`;
+    }
+    if (b.length) sections.push(`MUST-ASK BLOCKERS (P1)\n${fmtList(b, true)}`);
+    if (s.length) sections.push(`FOLLOW-UP CLARIFICATIONS\n${fmtList(s, true)}`);
+    return `Subject: Quick clarifications before finalizing ${project.name}\n\nHi,\n\nBefore locking scope and timeline, please confirm the items below:\n\n${sections.join('\n\n')}\n\nThanks!`;
+  }
+
+  function parseBriefBudgetInput(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const upper = s.toUpperCase();
+    let currency = 'USD';
+    if (upper.includes('INR') || s.includes('₹') || /\bRS\.?\b/i.test(s)) currency = 'INR';
+    else if (upper.includes('EUR') || s.includes('€')) currency = 'EUR';
+    else if (upper.includes('GBP') || s.includes('£')) currency = 'GBP';
+    else if (upper.includes('USD') || s.includes('$')) currency = 'USD';
+    const numMatch = s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+    if (!numMatch) return null;
+    return { amount: Number(numMatch[1]), currency };
+  }
+
+  function buildMarkdownExport(project) {
+    const lines = [`# ${PRODUCT_NAME} Project Brief: ${project.name}`, '', `> Note: ${DISCLAIMER}`, ''];
+    for (const f of BRIEF_FIELDS) {
+      const entry = project.brief?.[f.key];
+      const val = entry?.value?.trim() ? entry.value.trim() : 'TO BE CONFIRMED';
+      const tag = entry?.confirmed ? '[Confirmed]' : '[Unconfirmed]';
+      lines.push(`- ${f.label} ${tag}: ${val}`);
+    }
+    lines.push('', '## Deliverables Checklist');
+    for (const c of project.checklist || []) lines.push(`- [${c.done ? 'x' : ' '}] ${c.text}`);
+    if (project.conflicts?.length) {
+      lines.push('', '## Unresolved Conflicts');
+      project.conflicts.forEach(c => lines.push(`- ${c}`));
+    }
+    if (project.scopeAlerts?.length) {
+      lines.push('', '## Scope Expansion Alerts');
+      project.scopeAlerts.forEach(a => lines.push(`- ${a}`));
+    }
+    return lines.join('\n');
+  }
+
+  function buildJsonExport(project) {
+    return JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      product: PRODUCT_NAME,
+      disclaimer: DISCLAIMER,
+      project: {
+        id: project.id,
+        name: project.name,
+        clearedSteps: project.cleared,
+        sourceText: project.sourceText,
+        originalSourceText: project.originalSourceText,
+        brief: project.brief,
+        items: project.items,
+        checklist: project.checklist,
+        conflicts: project.conflicts,
+        scopeAlerts: project.scopeAlerts,
+        diffLog: project.diffLog
+      }
+    }, null, 2);
+  }
+
+  const PROJECT_CATEGORIES = Object.freeze({
+    website: { label: 'Website', color: '#0284C7' },
+    webapp: { label: 'Web App', color: '#7C3AED' },
+    ecommerce: { label: 'E-Commerce', color: '#059669' },
+    mobile: { label: 'Mobile App', color: '#D97706' },
+    redesign: { label: 'Redesign', color: '#E11D48' },
+    general: { label: 'General', color: '#475569' }
+  });
+
+  /* --------------------------------------------------------------------------
+     PERSISTENCE (OPT-IN, SCHEMA VALIDATION & MIGRATION)
+     -------------------------------------------------------------------------- */
+  function makeProject(id, name, sourceText = '', category = 'website') {
+    const parsed = sourceText ? parseBrief(sourceText) : {
+      items: [],
+      brief: Object.fromEntries(BRIEF_FIELDS.map(f => [f.key, { value: '', confirmed: false, source: 'none' }])),
+      checklist: []
+    };
+    const validCat = Object.prototype.hasOwnProperty.call(PROJECT_CATEGORIES, category) ? category : 'general';
+    return {
+      id,
+      name,
+      category: validCat,
+      cleared: [false, false, false, false, false],
+      sourceText,
+      originalSourceText: sourceText,
+      rawUnmaskedText: sourceText,
+      filter: 'all',
+      fmt: 'email',
+      items: parsed.items,
+      brief: parsed.brief,
+      checklist: parsed.checklist,
+      diffLog: [],
+      scopeAlerts: [],
+      conflicts: [],
+      undoStack: []
+    };
+  }
+
+  function createDefaultAppData() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      persistEnabled: false,
+      hasSeenWelcome: false,
+      activeDesk: 0,
+      currentProjectId: 'proj_demo',
+      openTabIds: ['proj_demo', 'proj_bakery'],
+      projects: [
+        makeProject('proj_demo', 'Proposal Demo — 5-Page Site', SAMPLES.proposal, 'webapp'),
+        makeProject('proj_bakery', 'Bakery Sample (Fake PII)', SAMPLES.medium, 'ecommerce')
+      ]
+    };
+  }
+
+  function validateAndMigrate(rawObj) {
+    if (!rawObj || typeof rawObj !== 'object') throw new Error('Saved workspace is not a valid JSON object.');
+
+    if (typeof rawObj.sourceText === 'string' && !Array.isArray(rawObj.projects)) {
+      const p = makeProject('proj_migrated', 'Migrated Project', rawObj.sourceText);
+      if (Array.isArray(rawObj.cleared) && rawObj.cleared.length === 5) p.cleared = rawObj.cleared.map(Boolean);
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        persistEnabled: true,
+        hasSeenWelcome: true,
+        activeDesk: 0,
+        currentProjectId: p.id,
+        projects: [p]
+      };
+    }
+
+    if (!Array.isArray(rawObj.projects) || rawObj.projects.length === 0) throw new Error('Saved workspace contains no valid projects.');
+
+    const projects = rawObj.projects
+      .filter(p => p && typeof p === 'object' && typeof p.id === 'string' && p.id.trim().length > 0)
+      .map(p => {
+        const base = makeProject(p.id, typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Untitled Project', typeof p.sourceText === 'string' ? p.sourceText : '', p.category);
+        if (Array.isArray(p.cleared) && p.cleared.length === 5) base.cleared = p.cleared.map(Boolean);
+        if (typeof p.originalSourceText === 'string') base.originalSourceText = p.originalSourceText;
+        if (typeof p.rawUnmaskedText === 'string') base.rawUnmaskedText = p.rawUnmaskedText;
+        if (['all', 'confirmed', 'unclear', 'missing'].includes(p.filter)) base.filter = p.filter;
+        if (['email', 'whatsapp', 'slack'].includes(p.fmt)) base.fmt = p.fmt;
+
+        if (p.brief && typeof p.brief === 'object') {
+          for (const f of BRIEF_FIELDS) {
+            const val = p.brief[f.key];
+            if (typeof val === 'string') {
+              const isTbc = !val.trim() || val.toUpperCase().includes('TO BE CONFIRMED');
+              base.brief[f.key] = { value: isTbc ? '' : val, confirmed: !isTbc, source: isTbc ? 'none' : 'migrated' };
+            } else if (val && typeof val === 'object') {
+              base.brief[f.key] = {
+                value: typeof val.value === 'string' ? val.value : '',
+                confirmed: Boolean(val.confirmed),
+                source: typeof val.source === 'string' ? val.source : 'none'
+              };
+            }
+          }
+        }
+        if (Array.isArray(p.checklist)) {
+          base.checklist = p.checklist
+            .filter(c => c && typeof c === 'object' && typeof c.text === 'string')
+            .map((c, idx) => ({ id: typeof c.id === 'string' ? c.id : `ck_${idx + 1}`, text: c.text, done: Boolean(c.done), conf: Boolean(c.conf) }));
+        }
+        if (Array.isArray(p.diffLog)) base.diffLog = p.diffLog.filter(x => typeof x === 'string');
+        if (Array.isArray(p.scopeAlerts)) base.scopeAlerts = p.scopeAlerts.filter(x => typeof x === 'string');
+        if (Array.isArray(p.conflicts)) base.conflicts = p.conflicts.filter(x => typeof x === 'string');
+        return base;
+      });
+
+    if (!projects.length) throw new Error('No valid project records found after validation.');
+    const validId = projects.some(p => p.id === rawObj.currentProjectId) ? rawObj.currentProjectId : projects[0].id;
+    const activeDesk = Number.isInteger(rawObj.activeDesk) && rawObj.activeDesk >= 0 && rawObj.activeDesk < 5 ? rawObj.activeDesk : 0;
+    const rawTabs = Array.isArray(rawObj.openTabIds) ? rawObj.openTabIds.filter(id => projects.some(p => p.id === id)) : projects.map(p => p.id);
+    const openTabIds = rawTabs.length ? rawTabs : [validId];
+    if (!openTabIds.includes(validId)) openTabIds.unshift(validId);
+
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      persistEnabled: Boolean(rawObj.persistEnabled ?? true),
+      hasSeenWelcome: Boolean(rawObj.hasSeenWelcome),
+      activeDesk,
+      currentProjectId: validId,
+      openTabIds,
+      projects
+    };
+  }
+
+  function loadAppData() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY) || LEGACY_KEYS.map(k => localStorage.getItem(k)).find(Boolean);
+      if (!raw) return { data: createDefaultAppData(), error: null };
+      return { data: validateAndMigrate(JSON.parse(raw)), error: null };
+    } catch (err) {
+      return { data: createDefaultAppData(), error: err.message || 'Could not load saved workspace.' };
+    }
+  }
+
+  function saveAppDataNow(appData) {
+    if (!appData.persistEnabled) return { ok: true };
+    try {
+      const payload = {
+        schemaVersion: SCHEMA_VERSION,
+        persistEnabled: true,
+        hasSeenWelcome: appData.hasSeenWelcome,
+        activeDesk: appData.activeDesk,
+        currentProjectId: appData.currentProjectId,
+        openTabIds: appData.openTabIds,
+        projects: appData.projects.map(p => ({ ...p, undoStack: [] }))
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      return { ok: true };
+    } catch (err) {
+      if (err && (err.name === 'QuotaExceededError' || err.code === 22)) {
+        return { ok: false, error: 'Browser storage quota exceeded. Export JSON or close old project tabs.' };
+      }
+      return { ok: false, error: err?.message || 'Failed to save workspace.' };
+    }
+  }
+
+  function clearSavedStorage() {
+    localStorage.removeItem(SAVE_KEY);
+    LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+  }
+
+  /* --------------------------------------------------------------------------
+     SAFE DOM HELPERS & DIALOGS
+     -------------------------------------------------------------------------- */
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null) continue;
+      if (k === 'className') node.className = v;
+      else if (k === 'style' && typeof v === 'object') {
+        for (const [sk, sv] of Object.entries(v)) {
+          if (sk.startsWith('--')) node.style.setProperty(sk, sv);
+          else node.style[sk] = sv;
+        }
+      }
+      else if (k === 'dataset' && typeof v === 'object') Object.assign(node.dataset, v);
+      else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === 'checked' || k === 'disabled' || k === 'value') node[k] = v;
+      else node.setAttribute(k, String(v));
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.appendChild(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
+    }
+    return node;
+  }
+
+  function createDialogController(modalEl, onClose) {
+    let previousFocus = null;
+    function getFocusable() {
+      return Array.from(modalEl.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(n => n.offsetParent !== null);
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const items = getFocusable();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    }
+    function open(initialFocusEl) {
+      previousFocus = document.activeElement;
+      modalEl.classList.add('is-open');
+      modalEl.addEventListener('keydown', onKeyDown);
+      const target = initialFocusEl || getFocusable()[0];
+      if (target) setTimeout(() => target.focus(), 20);
+    }
+    function close() {
+      modalEl.classList.remove('is-open');
+      modalEl.removeEventListener('keydown', onKeyDown);
+      onClose?.();
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+      previousFocus = null;
+    }
+    modalEl.addEventListener('click', e => { if (e.target === modalEl) close(); });
+    return { open, close };
+  }
+
+  function showBanner(msg) {
+    const b = document.getElementById('error-banner');
+    const t = document.getElementById('error-banner-text');
+    if (b && t) { t.textContent = msg; b.classList.add('is-visible'); }
+  }
+  function hideBanner() {
+    document.getElementById('error-banner')?.classList.remove('is-visible');
+  }
+
+  function toast(msg, accent = false) {
+    const st = document.getElementById('toast-stack');
+    if (!st) return;
+    const item = el('div', { className: `btn ${accent ? 'btn-accent' : ''}`, style: { cursor: 'default' } }, msg);
+    st.appendChild(item);
+    setTimeout(() => {
+      item.style.opacity = '0';
+      item.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => item.remove(), 260);
+    }, 2400);
+  }
+
+  window.addEventListener('error', ev => showBanner(`Unexpected error: ${ev.message || 'Check console for details.'}`));
+  window.addEventListener('unhandledrejection', ev => showBanner(`Unexpected error: ${ev.reason?.message || 'Operation failed.'}`));
+
+  /* --------------------------------------------------------------------------
+     BACKEND API CLIENT & DATA HYDRATION
+     -------------------------------------------------------------------------- */
+  const API_BASE_KEY = 'briefready_api_base';
+  const API_KEY_STORAGE = 'briefready_api_key';
+  // Set this to your deployed Render backend URL (no trailing slash), e.g. 'https://briefready-api.onrender.com'
+  const DEPLOYED_API_BASE = '';
+  const DEFAULT_API_BASE = DEPLOYED_API_BASE
+    || ((typeof window !== 'undefined' && window.location && window.location.origin.startsWith('http') && window.location.port === '8000')
+      ? window.location.origin
+      : 'http://127.0.0.1:8000');
+
+  const ENGINE_MODE_KEY = 'briefready_engine_mode';
+  const apiConfig = {
+    baseUrl: (typeof localStorage !== 'undefined' && localStorage.getItem(API_BASE_KEY)) || DEFAULT_API_BASE,
+    apiKey: (typeof localStorage !== 'undefined' && localStorage.getItem(API_KEY_STORAGE)) || '',
+    engineMode: (typeof localStorage !== 'undefined' && localStorage.getItem(ENGINE_MODE_KEY)) || 'gemini',
+    online: false,
+    lastError: ''
+  };
+
+  function toBackendType(cat) {
+    const map = { webapp: 'web_app', website: 'website', ecommerce: 'ecommerce', mobile: 'mobile_app', branding: 'general', general: 'general' };
+    return map[cat] || 'website';
+  }
+
+  function fromBackendType(ptype) {
+    const map = { web_app: 'webapp', website: 'website', ecommerce: 'ecommerce', mobile_app: 'mobile', saas_mvp: 'webapp', general: 'general' };
+    return map[ptype] || 'website';
+  }
+
+  function mapBackendCategory(cat) {
+    const map = {
+      deliverable: CATEGORY.DELIVERABLE,
+      sitemap: CATEGORY.PAGES_SCOPE,
+      feature: CATEGORY.FEATURES,
+      content_ownership: CATEGORY.CONTENT_OWNER,
+      deadline: CATEGORY.DEADLINE,
+      budget: CATEGORY.BUDGET,
+      acceptance_criteria: CATEGORY.DEFINITION_OF_DONE,
+      design: CATEGORY.VAGUE_WORDING,
+      integration: CATEGORY.FEATURES,
+      hosting: CATEGORY.FEATURES
+    };
+    return map[cat] || CATEGORY.VAGUE_WORDING;
+  }
+
+  async function apiFetch(path, opts = {}) {
+    if (typeof fetch !== 'function') throw new Error('Fetch API unavailable');
+    const base = (apiConfig.baseUrl || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
+    const timeoutMs = opts.timeoutMs === undefined ? 8000 : opts.timeoutMs;
+    const ctrl = (timeoutMs && timeoutMs > 0 && typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    const headers = { ...(opts.headers || {}) };
+    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    if (apiConfig.apiKey) headers['X-API-Key'] = apiConfig.apiKey.trim();
+    try {
+      const res = await fetch(`${base}${path}`, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)) : undefined,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          msg = errJson?.error?.message || errJson?.detail || msg;
+        } catch { /* ignore */ }
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+      return opts.rawText ? await res.text() : await res.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function hydrateProjectFromBackend(detail, existingProj = null) {
+    const base = existingProj || makeProject(`srv_${detail.id}`, detail.name, '', fromBackendType(detail.project_type));
+    base.backendId = detail.id;
+    base.name = detail.name || base.name;
+    base.category = fromBackendType(detail.project_type);
+
+    const msgs = Array.isArray(detail.messages) ? detail.messages : [];
+    if (msgs.length) {
+      const combined = msgs.map((m, idx) => idx === 0 ? m.raw_text : `\n\n--- Client Reply ---\n${m.raw_text}`).join('');
+      base.sourceText = combined;
+      base.originalSourceText = msgs[0].raw_text || combined;
+      if (!base.rawUnmaskedText) base.rawUnmaskedText = combined;
+    }
+
+    const srcForHighlight = base.sourceText || '';
+    const findings = Array.isArray(detail.findings) ? detail.findings : [];
+    const buildRiskSides = (f, quoteText) => {
+      const hasRisk = f.status !== 'confirmed' || (Array.isArray(f.vague_terms) && f.vague_terms.length > 0) || Boolean(f.needs_human_review);
+      if (!hasRisk) return { cPic: '', dPic: '' };
+      const vt = Array.isArray(f.vague_terms) && f.vague_terms.length ? `Vague terms: ${f.vague_terms.join(', ')}. ` : '';
+      const cat = String(f.category || 'requirement').replace(/_/g, ' ');
+      let cPic = '';
+      let dPic = '';
+      if (f.status === 'missing') {
+        cPic = quoteText
+          ? `Mentioned "${quoteText}" without locking the exact ${cat} decision.`
+          : `Assumes this ${cat} decision is obvious or will be sorted out later.`;
+        dPic = f.recommended_action || f.description || `Missing ${cat} creates rework, scope disputes, and schedule risk.`;
+      } else if (f.status === 'unclear') {
+        cPic = quoteText
+          ? `Pictures their preferred interpretation of "${quoteText}".`
+          : (f.description || `Expects this ${cat} item to match their mental model.`);
+        dPic = `${vt}${f.recommended_action || f.verification_reason || 'Ambiguous wording can lead to misaligned effort and cost.'}`;
+      } else {
+        cPic = quoteText ? `Stated "${quoteText}".` : (f.description || 'Requirement stated broadly.');
+        dPic = `${vt}${f.verification_reason || f.recommended_action || 'Verify exact acceptance criteria before building.'}`;
+      }
+      return { cPic: cPic.trim(), dPic: dPic.trim() };
+    };
+
+    base.items = findings.map(f => {
+      const q = (f.evidence_quote || '').trim();
+      let spanIndex = -1;
+      let spanLength = 0;
+      if (typeof f.evidence_char_start === 'number' && typeof f.evidence_char_end === 'number' && f.evidence_char_end > f.evidence_char_start) {
+        const sliced = srcForHighlight.slice(f.evidence_char_start, f.evidence_char_end);
+        if (!q || sliced.toLowerCase() === q.toLowerCase()) {
+          spanIndex = f.evidence_char_start;
+          spanLength = f.evidence_char_end - f.evidence_char_start;
+        }
+      }
+      if (spanIndex < 0 && q && srcForHighlight) {
+        const exactIdx = srcForHighlight.indexOf(q);
+        const foundIdx = exactIdx >= 0 ? exactIdx : srcForHighlight.toLowerCase().indexOf(q.toLowerCase());
+        if (foundIdx >= 0) {
+          spanIndex = foundIdx;
+          spanLength = q.length;
+        }
+      }
+      const riskSides = buildRiskSides(f, q);
+      const sourceType = f.evidence_verified
+        ? 'exact_quote'
+        : (f.is_gap_detected || f.origin === 'template_gap' ? 'gap' : 'inferred');
+      return {
+        id: f.id,
+        backendId: f.id,
+        cat: mapBackendCategory(f.category),
+        label: f.title,
+        status: f.status,
+        quote: q,
+        spanIndex,
+        spanLength,
+        sourceType,
+        note: f.verification_reason || f.description || f.recommended_action || '',
+        vague: Array.isArray(f.vague_terms) && f.vague_terms.length > 0,
+        priority: f.priority,
+        origin: f.origin || '',
+        needsHumanReview: Boolean(f.needs_human_review),
+        humanReviewed: Boolean(f.human_reviewed),
+        cPic: riskSides.cPic,
+        dPic: riskSides.dPic
+      };
+    });
+
+    const brief = base.brief || {};
+    const findConfirmed = (cat) => findings.find(f => mapBackendCategory(f.category) === cat && f.status === 'confirmed');
+    const setBriefField = (key, val, conf, src) => {
+      brief[key] = { value: val || '', confirmed: Boolean(conf && val), source: src || 'backend' };
+    };
+    const delivF = findConfirmed(CATEGORY.DELIVERABLE);
+    const pagesF = findConfirmed(CATEGORY.PAGES_SCOPE);
+    const featF = findConfirmed(CATEGORY.FEATURES);
+    const doneF = findConfirmed(CATEGORY.DEFINITION_OF_DONE);
+    setBriefField('deliverable', delivF?.evidence_quote || detail.brief_summary || brief.deliverable?.value || '', Boolean(delivF || detail.brief_summary), 'backend');
+    setBriefField('pages', pagesF?.evidence_quote || brief.pages?.value || '', Boolean(pagesF), 'backend');
+    setBriefField('features', featF?.evidence_quote || brief.features?.value || '', Boolean(featF), 'backend');
+    setBriefField('contentOwner', detail.content_owner || brief.contentOwner?.value || '', Boolean(detail.content_owner), 'backend');
+    setBriefField('deadline', detail.target_deadline || brief.deadline?.value || '', Boolean(detail.target_deadline), 'backend');
+    setBriefField('budget', detail.budget_amount != null ? `${detail.budget_currency || 'USD'} ${detail.budget_amount}` : (brief.budget?.value || ''), detail.budget_amount != null, 'backend');
+    setBriefField('definitionOfDone', doneF?.evidence_quote || brief.definitionOfDone?.value || '', Boolean(doneF), 'backend');
+    base.brief = brief;
+
+    if (Array.isArray(detail.deliverables)) {
+      base.checklist = detail.deliverables.map(d => ({
+        id: d.id,
+        backendId: d.id,
+        text: d.title,
+        done: d.status === 'done',
+        conf: Boolean(d.is_confirmed)
+      }));
+    }
+
+    if (Array.isArray(detail.alerts)) {
+      base.scopeAlerts = detail.alerts
+        .filter(a => !a.is_resolved && (a.alert_type === 'scope_expansion' || a.alert_type === 'deferred_scope'))
+        .map(a => `${a.title}: ${a.description}`);
+      base.conflicts = detail.alerts
+        .filter(a => !a.is_resolved && (a.alert_type === 'deadline_conflict' || a.alert_type === 'budget_conflict'))
+        .map(a => `${a.title}: ${a.description}`);
+    }
+
+    base.backendMeta = {
+      current_version: detail.current_version || 1,
+      readiness_score: detail.readiness_score ?? 0,
+      risk_level: detail.risk_level || 'medium',
+      extraction_engine: detail.extraction_engine || 'rule_engine',
+      fallback_used: Boolean(detail.fallback_used),
+      questions: detail.questions || [],
+      alerts: detail.alerts || [],
+      review_profile: detail.review_profile || null,
+      approvals: detail.approvals || [],
+      stats: detail.stats || null
+    };
+    return base;
+  }
+
+  /* --------------------------------------------------------------------------
+     APPLICATION BOOT & UI CONTROLLERS
+     -------------------------------------------------------------------------- */
+  window.addEventListener('DOMContentLoaded', () => {
+    const { data: loadedData, error: loadErr } = loadAppData();
+    let appData = loadedData;
+    if (loadErr) showBanner(`Saved workspace could not be loaded (${loadErr}). Started a clean session.`);
+
+    let closedTabUndo = null;
+    let saveTimer = null;
+    let officeCanvas = null;
+
+    function scheduleSave() {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const res = saveAppDataNow(appData);
+        if (!res.ok) showBanner(res.error);
+      }, 350);
+    }
+
+    function getActiveProject() {
+      const found = appData.projects.find(p => p.id === appData.currentProjectId);
+      if (found) return found;
+      appData.currentProjectId = appData.projects[0].id;
+      return appData.projects[0];
+    }
+
+    const state = new Proxy({}, {
+      get(_, prop) {
+        const proj = getActiveProject();
+        if (Object.prototype.hasOwnProperty.call(proj, prop)) return proj[prop];
+        return appData[prop];
+      },
+      set(_, prop, val) {
+        const proj = getActiveProject();
+        if (Object.prototype.hasOwnProperty.call(proj, prop)) { proj[prop] = val; return true; }
+        appData[prop] = val;
+        return true;
+      }
+    });
+
+    function getNextStepIdx() {
+      for (let i = 0; i < 5; i++) if (!state.cleared[i]) return i;
+      return 5;
+    }
+
+    function applyThemeUI(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      const tBtn = document.getElementById('theme-btn');
+      tBtn.textContent = isDark ? '☀️' : '🌙';
+      tBtn.setAttribute('aria-label', isDark ? 'Switch to Light mode' : 'Switch to Dark mode');
+      document.getElementById('shift-label').textContent = isDark ? 'DARK MODE · REQUIREMENT WORKSPACE' : 'LIGHT MODE · REQUIREMENT WORKSPACE';
+      officeCanvas?.applyTheme?.(isDark);
+    }
+
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyThemeUI(savedTheme ? savedTheme === 'dark' : prefersDark);
+
+    const welcomeDialog = createDialogController(document.getElementById('welcome-overlay'), () => {
+      appData.hasSeenWelcome = true;
+      scheduleSave();
+    });
+    const allProjectsDialog = createDialogController(document.getElementById('all-projects-modal'));
+    function renderAllProjectsList() {
+      const list = document.getElementById('all-projects-list');
+      const canDelete = appData.projects.length > 1;
+      list.replaceChildren(...appData.projects.map(p => {
+        const active = p.id === appData.currentProjectId;
+        const isOpenTab = (appData.openTabIds || []).includes(p.id);
+        const sum = computeClaritySummary(p);
+        const actions = [
+          el('button', {
+            type: 'button',
+            className: `btn btn-sm ${active ? 'btn-emerald' : 'btn-sky'}`,
+            onClick: () => { switchProject(p.id); allProjectsDialog.close(); }
+          }, active ? '✓ Active' : isOpenTab ? 'Switch' : 'Open Tab'),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            onClick: () => { allProjectsDialog.close(); openProjModal('rename', p.id, p.name); }
+          }, 'Rename')
+        ];
+        if (canDelete) {
+          actions.push(el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-danger',
+            onClick: () => {
+              allProjectsDialog.close();
+              openConfirm({
+                title: 'Delete Project Permanently?',
+                message: `Delete "${p.name}" from All Projects?`,
+                confirmLabel: 'Delete',
+                onConfirm: () => deleteProjectPermanent(p.id)
+              });
+            }
+          }, 'Delete'));
+        }
+        const catMeta = PROJECT_CATEGORIES[p.category] || PROJECT_CATEGORIES.general;
+        return el('div', { className: 'card-sub row-between', style: { borderColor: active ? catMeta.color : 'var(--border)', borderLeft: `4px solid ${catMeta.color}` } },
+          el('div', {},
+            el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+              el('span', { className: 'cat-pill', style: { '--tab-color': catMeta.color } }, catMeta.label),
+              el('span', { style: { fontSize: '14px', fontWeight: '700' } }, p.name)),
+            el('div', { className: 'mono-copy' }, `${sum.band} · ${sum.coreConfirmed}/${sum.coreTotal} confirmed · ${p.cleared.filter(Boolean).length}/5 desks`)),
+          el('div', { className: 'btn-group' }, ...actions));
+      }));
+    }
+
+    let projModalState = { mode: 'create', targetId: null };
+    const projDialog = createDialogController(document.getElementById('proj-modal'));
+    const apiDialog = createDialogController(document.getElementById('api-modal'));
+    const versionsDialog = createDialogController(document.getElementById('versions-modal'));
+    const rulesDialog = createDialogController(document.getElementById('rules-modal'));
+    let confirmAction = null;
+    const confirmDialog = createDialogController(document.getElementById('confirm-modal'));
+
+    function openConfirm({ title, message, confirmLabel, onConfirm }) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-msg').textContent = message;
+      document.getElementById('confirm-modal-ok').textContent = confirmLabel || 'Confirm';
+      confirmAction = onConfirm;
+      confirmDialog.open();
+    }
+
+    function openProjModal(mode, targetId = null, initialVal = '') {
+      projModalState = { mode, targetId };
+      document.getElementById('proj-modal-kicker').textContent = mode === 'rename' ? 'EDIT PROJECT' : 'NEW PROJECT TAB';
+      document.getElementById('proj-modal-title').textContent = mode === 'rename' ? 'Edit Project' : 'Create New Project';
+      const inp = document.getElementById('proj-modal-input');
+      inp.value = initialVal;
+      const catSel = document.getElementById('proj-modal-cat');
+      catSel.replaceChildren(...Object.entries(PROJECT_CATEGORIES).map(([k, v]) => el('option', { value: k }, v.label)));
+      const existing = mode === 'rename' ? appData.projects.find(x => x.id === targetId) : null;
+      catSel.value = existing?.category || 'website';
+      projDialog.open(inp);
+    }
+
+    function updatePersistBtn() {
+      const btn = document.getElementById('persist-btn');
+      btn.textContent = appData.persistEnabled ? 'Auto-Save: ON' : 'Auto-Save: OFF';
+      btn.setAttribute('aria-pressed', String(appData.persistEnabled));
+    }
+
+    function renderProjectTabs() {
+      const bar = document.getElementById('project-tabs');
+      const openProjects = (appData.openTabIds || [])
+        .map(id => appData.projects.find(p => p.id === id))
+        .filter(Boolean);
+      const canClose = openProjects.length > 1;
+      const nodes = openProjects.map(p => {
+        const active = p.id === appData.currentProjectId;
+        const summary = computeClaritySummary(p);
+        const catMeta = PROJECT_CATEGORIES[p.category] || PROJECT_CATEGORIES.general;
+        const iconChar = summary.tone === 'conf' ? '✓' : summary.tone === 'unc' ? '!' : '○';
+        const iconColor = summary.tone === 'conf' ? 'var(--conf)' : summary.tone === 'unc' ? 'var(--unc)' : 'var(--miss)';
+
+        const tabBtn = el('button', {
+          type: 'button',
+          className: 'proj-tab-btn',
+          role: 'tab',
+          'aria-selected': String(active),
+          onClick: () => switchProject(p.id)
+        },
+        el('span', { className: 'cat-pill', style: { '--tab-color': catMeta.color } }, catMeta.label),
+        el('span', { className: 'tab-status-icon', style: { color: iconColor }, 'aria-hidden': 'true' }, iconChar),
+        el('span', { className: 'proj-tab-name' }, p.name),
+        el('span', { className: 'sr-only' }, ` (${catMeta.label}, ${summary.band})`));
+
+        const renameBtn = el('button', {
+          type: 'button',
+          className: 'tab-action-btn',
+          'aria-label': `Edit ${p.name}`,
+          title: 'Edit name or category',
+          onClick: () => openProjModal('rename', p.id, p.name)
+        }, '✎');
+
+        const groupChildren = [tabBtn, renameBtn];
+        if (canClose) {
+          groupChildren.push(el('button', {
+            type: 'button',
+            className: 'tab-action-btn tab-close-btn',
+            'aria-label': `Close ${p.name} tab`,
+            title: 'Close tab (stays in All Projects)',
+            onClick: () => closeProjectTab(p.id)
+          }, '×'));
+        }
+        return el('div', {
+          className: `proj-tab-group ${active ? 'is-active' : ''}`,
+          style: { '--tab-color': catMeta.color }
+        }, ...groupChildren);
+      });
+
+      nodes.push(el('button', {
+        type: 'button',
+        className: 'proj-tab-add',
+        onClick: () => openProjModal('create', null, `Client Project #${appData.projects.length + 1}`)
+      }, '+ New Project'));
+
+      bar.replaceChildren(...nodes);
+    }
+
+    const DESK_META = [
+      { title: '1. Paste Client Message', kicker: 'STEP 1 OF 5 · START HERE', accent: '#FF5533' },
+      { title: '2. Spot Gaps & Check Quotes', kicker: 'STEP 2 OF 5 · WHAT IS CLEAR VS. MISSING', accent: '#F59E0B' },
+      { title: '3. Check Hidden Risks', kicker: 'STEP 3 OF 5 · AVOID GUESSWORK', accent: '#A855F7' },
+      { title: '4. Your Project Brief', kicker: 'STEP 4 OF 5 · EDIT & CONFIRM FACTS', accent: '#38BDF8' },
+      { title: '5. Send Questions & Log Reply', kicker: 'STEP 5 OF 5 · CLIENT FOLLOW-UP', accent: '#22C55E' }
+    ];
+
+    let lastFocusedBeforeDrawer = null;
+
+    const topHudEl = document.getElementById('top-hud');
+    if (topHudEl && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        document.documentElement.style.setProperty('--hud-h', `${topHudEl.offsetHeight}px`);
+      }).observe(topHudEl);
+    }
+
+    function renderHUD() {
+      const summary = computeClaritySummary(getActiveProject());
+      document.getElementById('hud-clarity').textContent = summary.band;
+      document.getElementById('hud-verified').textContent = String(summary.confirmedCount);
+      document.getElementById('hud-hazards').textContent = String(summary.unclearCount + summary.missingCount);
+      document.getElementById('hud-desks').textContent = `${state.cleared.filter(Boolean).length}/5`;
+
+      const nextIdx = getNextStepIdx();
+      const isDrawerOpen = document.body.classList.contains('drawer-open');
+      for (let i = 0; i < 5; i++) {
+        const badge = document.getElementById(`dock-st-${i}`);
+        const btn = document.querySelector(`.dock-btn[data-st="${i}"]`);
+        if (!badge || !btn) continue;
+        const isSelected = isDrawerOpen && appData.activeDesk === i;
+        btn.classList.toggle('is-selected', isSelected);
+        btn.classList.toggle('is-next', !isDrawerOpen && i === nextIdx);
+        if (state.cleared[i]) { badge.className = 'stamp stamp-conf'; badge.textContent = 'DONE ✓'; }
+        else if (isSelected) { badge.className = 'stamp stamp-accent'; badge.textContent = 'ACTIVE'; }
+        else if (!isDrawerOpen && i === nextIdx) { badge.className = 'stamp stamp-accent'; badge.textContent = i === 0 ? 'START HERE' : 'NEXT STEP'; }
+        else { badge.className = 'stamp stamp-ink'; badge.textContent = 'WAITING'; }
+      }
+      renderProjectTabs();
+      officeCanvas?.updateVisuals?.();
+    }
+
+    function renderAuditSection() {
+      const activeProj = getActiveProject();
+      const summary = computeClaritySummary(activeProj);
+      const scoreLabel = document.getElementById('audit-score-label');
+      const hasBackendScore = activeProj?.backendMeta && typeof activeProj.backendMeta.readiness_score === 'number';
+      if (scoreLabel) {
+        scoreLabel.textContent = hasBackendScore ? 'READINESS SCORE' : 'CORE FIELDS CONFIRMED';
+      }
+      document.getElementById('audit-score').textContent = hasBackendScore
+        ? `${activeProj.backendMeta.readiness_score}/100 · ${summary.coreConfirmed}/${summary.coreTotal} Core`
+        : `${summary.coreConfirmed}/${summary.coreTotal} Confirmed`;
+      const ring = document.getElementById('audit-ring-fill');
+      if (ring) {
+        ring.style.strokeDashoffset = String(132 - (132 * summary.ratio) / 100);
+        ring.style.stroke = summary.tone === 'conf' ? 'var(--conf)' : summary.tone === 'unc' ? 'var(--unc)' : 'var(--miss)';
+      }
+      const rb = document.getElementById('audit-risk-badge');
+      rb.className = `stamp stamp-${summary.tone}`;
+      rb.textContent = summary.band;
+
+      const hlBox = document.getElementById('audit-source-hl');
+      const src = state.sourceText || '';
+      if (!src) {
+        hlBox.replaceChildren(el('span', { style: { color: 'var(--ink-muted)' } }, 'No client message loaded.'));
+      } else {
+        const spans = (state.items || []).filter(i => i.spanIndex >= 0 && i.spanLength > 0).sort((a, b) => a.spanIndex - b.spanIndex);
+        const frag = [];
+        let cursor = 0;
+        for (const item of spans) {
+          if (item.spanIndex < cursor) continue;
+          if (item.spanIndex > cursor) frag.push(src.slice(cursor, item.spanIndex));
+          frag.push(el('mark', { id: `hl-${item.id}`, className: item.status === STATUS.CONFIRMED ? 'hl-conf' : 'hl-unc' }, src.slice(item.spanIndex, item.spanIndex + item.spanLength)));
+          cursor = item.spanIndex + item.spanLength;
+        }
+        if (cursor < src.length) frag.push(src.slice(cursor));
+        hlBox.replaceChildren(...frag);
+      }
+
+      const counts = { all: state.items.length, confirmed: summary.confirmedCount, unclear: summary.unclearCount, missing: summary.missingCount };
+      document.querySelectorAll('#audit-filters button').forEach(btn => {
+        const f = btn.dataset.filter;
+        btn.setAttribute('aria-pressed', String(state.filter === f));
+        btn.textContent = `${f.toUpperCase()} (${counts[f]})`;
+      });
+
+      const rows = state.filter === 'all' ? state.items : state.items.filter(i => i.status === state.filter);
+      const listEl = document.getElementById('audit-list');
+      if (!rows.length) {
+        listEl.replaceChildren(el('div', { className: 'card-sub mono-copy', style: { textAlign: 'center' } }, 'No items in this filter.'));
+        return;
+      }
+
+      listEl.replaceChildren(...rows.map(item => {
+        const sc = item.status === STATUS.CONFIRMED ? 'stamp-conf' : item.status === STATUS.UNCLEAR ? 'stamp-unc' : 'stamp-miss';
+        const icon = item.status === STATUS.CONFIRMED ? '✓ ' : item.status === STATUS.UNCLEAR ? '! ' : '✕ ';
+        const sourceLabel = item.sourceType === 'exact_quote' ? 'EXACT QUOTE' : item.sourceType === 'reply_quote' ? 'CLIENT REPLY' : item.sourceType === 'gap' ? 'NOT IN SOURCE' : 'INFERRED';
+        const originLabel = item.origin === 'gemini' ? 'GEMINI' : item.origin === 'rule_engine' ? 'RULE' : item.origin === 'template_gap' ? 'GAP' : item.origin === 'human' ? 'MANUAL' : '';
+        const originTone = item.origin === 'gemini' ? 'stamp-accent' : item.origin === 'template_gap' ? 'stamp-miss' : 'stamp-ink';
+        const topBadges = [
+          el('span', { className: `stamp ${sc}` }, icon + item.status),
+          el('span', { className: 'mono-label' }, CATEGORY_LABELS[item.cat] || item.cat)
+        ];
+        if (item.priority) topBadges.push(el('span', { className: 'stamp stamp-ink' }, item.priority));
+        if (originLabel) topBadges.push(el('span', { className: `stamp ${originTone}` }, originLabel));
+        const children = [
+          el('div', { className: 'row-between', style: { marginBottom: '4px' } },
+            el('div', { className: 'btn-group' }, ...topBadges),
+            el('span', { className: 'mono-label' }, `[${sourceLabel}]`)),
+          el('div', { style: { fontSize: '13px', fontWeight: '700' } }, item.label)
+        ];
+        if (item.quote) {
+          children.push(el('blockquote', { className: 'mono-copy', style: { marginTop: '5px', paddingLeft: '8px', borderLeft: '2px solid var(--accent)' } }, `"${item.quote}"`));
+        }
+        children.push(el('div', { className: 'muted-copy', style: { fontSize: '12px', marginTop: '4px' } }, item.note));
+        const proj = getActiveProject();
+        if (apiConfig.online && proj.backendId && item.backendId) {
+          const revBtn = el('button', {
+            type: 'button',
+            className: `btn btn-sm ${item.humanReviewed ? 'btn-emerald' : 'btn-subtle'}`,
+            onClick: async e => {
+              e.stopPropagation();
+              try {
+                const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/findings/${item.backendId}`, {
+                  method: 'PATCH',
+                  body: { human_reviewed: !item.humanReviewed }
+                });
+                item.humanReviewed = Boolean(updated.human_reviewed);
+                renderAuditSection();
+                renderBackendSignoffBar();
+                toast(item.humanReviewed ? 'FINDING MARKED REVIEWED' : 'REVIEW CLEARED');
+              } catch (err) { toast(`REVIEW ERROR: ${err.message}`); }
+            }
+          }, item.humanReviewed ? '✓ Reviewed' : 'Mark Reviewed');
+          const confBtn = item.status !== STATUS.CONFIRMED ? el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-sky',
+            onClick: async e => {
+              e.stopPropagation();
+              try {
+                const body = { status: 'confirmed', human_reviewed: true };
+                if (!item.quote) body.human_notes = 'Manually confirmed via BriefReady Studio';
+                const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/findings/${item.backendId}`, {
+                  method: 'PATCH',
+                  body
+                });
+                item.status = updated.status;
+                item.humanReviewed = Boolean(updated.human_reviewed);
+                renderAuditSection();
+                renderMirrorSection();
+                renderDispatchSection();
+                renderHUD();
+                renderBackendSignoffBar();
+                toast('FINDING CONFIRMED ON BACKEND');
+              } catch (err) { toast(`CONFIRM ERROR: ${err.message}`); }
+            }
+          }, '✓ Confirm') : null;
+          const actRow = el('div', { className: 'btn-group', style: { marginTop: '8px' } }, revBtn);
+          if (confBtn) actRow.appendChild(confBtn);
+          children.push(actRow);
+        }
+        return el('div', {
+          className: 'card',
+          role: 'button',
+          tabindex: '0',
+          style: { textAlign: 'left', width: '100%', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' },
+          onClick: () => flashQuote(item.id),
+          onKeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flashQuote(item.id); } }
+        }, ...children);
+      }));
+    }
+
+    function renderMirrorSection() {
+      const proj = getActiveProject();
+      const bAlerts = apiConfig.online && proj.backendId ? (proj.backendMeta?.alerts || []) : [];
+      const openAlerts = bAlerts.filter(a => !a.is_resolved);
+      const gaps = (state.items || []).filter(i => i.cPic && i.dPic);
+      const riskPill = document.getElementById('desk3-risk-pill');
+      const totalRisks = gaps.length + openAlerts.length;
+      if (riskPill) {
+        riskPill.className = `stamp ${totalRisks > 0 ? 'stamp-miss' : 'stamp-conf'}`;
+        riskPill.textContent = totalRisks > 0 ? `${totalRisks} RISK${totalRisks === 1 ? '' : 'S'}` : '0 RISKS';
+      }
+
+      const alertsBox = document.getElementById('desk3-alerts-box');
+      if (alertsBox) {
+        if (bAlerts.length) {
+          alertsBox.classList.remove('is-hidden');
+          alertsBox.replaceChildren(
+            el('div', { className: 'row-between' },
+              el('span', { className: 'mono-label', style: { color: openAlerts.length ? 'var(--miss)' : 'var(--conf)' } },
+                `SCOPE INTELLIGENCE ALERTS (${openAlerts.length} OPEN / ${bAlerts.length} TOTAL)`)),
+            ...bAlerts.map(a => {
+              const sevTone = (a.severity === 'critical' || a.severity === 'high') ? 'stamp-miss' : 'stamp-unc';
+              return el('div', { className: 'card-sub row-between', style: { opacity: a.is_resolved ? '0.65' : '1', gap: '10px' } },
+                el('div', { style: { flex: '1', minWidth: '0' } },
+                  el('div', { className: 'btn-group', style: { marginBottom: '3px' } },
+                    el('span', { className: `stamp ${a.is_resolved ? 'stamp-conf' : sevTone}` }, a.is_resolved ? 'RESOLVED' : (a.severity || 'MEDIUM').toUpperCase()),
+                    el('span', { className: 'mono-label' }, String(a.alert_type || 'alert').replace(/_/g, ' '))),
+                  el('div', { style: { fontSize: '12.5px', fontWeight: '700' } }, a.title),
+                  el('div', { className: 'muted-copy', style: { fontSize: '12px' } }, a.description)),
+                el('button', {
+                  type: 'button',
+                  className: `btn btn-sm ${a.is_resolved ? 'btn-subtle' : 'btn-emerald'}`,
+                  onClick: async () => {
+                    try {
+                      const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/alerts/${a.id}`, {
+                        method: 'PATCH',
+                        body: { is_resolved: !a.is_resolved, resolution_note: !a.is_resolved ? 'Resolved in BriefReady Studio' : '' }
+                      });
+                      Object.assign(a, updated);
+                      renderMirrorSection();
+                      renderDispatchSection();
+                      renderBackendSignoffBar();
+                      toast(updated.is_resolved ? 'ALERT RESOLVED' : 'ALERT REOPENED');
+                    } catch (err) { toast(`ALERT ERROR: ${err.message}`); }
+                  }
+                }, a.is_resolved ? 'Reopen' : 'Resolve'));
+            }));
+        } else {
+          alertsBox.classList.add('is-hidden');
+          alertsBox.replaceChildren();
+        }
+      }
+
+      const listEl = document.getElementById('mirror-list');
+      if (!gaps.length) {
+        listEl.replaceChildren(el('div', { className: 'card-sub mono-copy', style: { textAlign: 'center' } }, 'No ambiguity gaps detected.'));
+        return;
+      }
+      listEl.replaceChildren(...gaps.map(item => {
+        const badgeTone = item.status === STATUS.MISSING ? 'stamp-miss' : 'stamp-unc';
+        const badgeText = item.status === STATUS.MISSING
+          ? `MISSING ${item.priority || 'DECISION'}`
+          : item.vague
+            ? 'VAGUE / AMBIGUOUS RISK'
+            : `${(item.status || 'UNCLEAR').toUpperCase()} RISK`;
+        const frontStatus = item.status === STATUS.MISSING ? 'STATUS: MISSING DECISION' : 'STATUS: TO BE CONFIRMED';
+        const wrap = el('div', {
+          className: 'flip-wrap',
+          role: 'button',
+          tabindex: '0',
+          'aria-pressed': 'false',
+          'aria-label': `Compare interpretations for ${item.quote || item.label}`,
+          onClick: () => toggleFlip(wrap),
+          onKeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFlip(wrap); } }
+        },
+        el('div', { className: 'flip-inner' },
+          el('div', { className: 'flip-face flip-front' },
+            el('div', {},
+              el('div', { className: 'row-between', style: { marginBottom: '6px' } },
+                el('span', { className: `stamp ${badgeTone}` }, badgeText),
+                el('span', { className: 'mono-label' }, 'FLIP ↻')),
+              el('div', { className: 'mono-label' }, item.quote ? 'CLIENT WROTE' : 'MISSING TOPIC'),
+              el('div', { style: { fontSize: '16px', fontWeight: '800', marginTop: '2px' } }, item.quote ? `"${item.quote}"` : item.label),
+              el('p', { className: 'muted-copy', style: { marginTop: '6px' } }, item.note)),
+            el('div', { className: 'row-between mono-label', style: { borderTop: '1px solid var(--border)', paddingTop: '6px' } },
+              el('span', {}, frontStatus),
+              el('span', {}, 'PRESS ENTER OR CLICK →'))),
+          el('div', { className: 'flip-face flip-back' },
+            el('div', { className: 'grid-2' },
+              el('div', { className: 'card-sub' },
+                el('div', { className: 'mono-label', style: { marginBottom: '4px' } }, 'CLIENT MAY PICTURE'),
+                el('p', { className: 'muted-copy' }, item.cPic)),
+              el('div', { className: 'card-sub' },
+                el('div', { className: 'mono-label', style: { marginBottom: '4px' } }, 'BUILDER RISK / VIEW'),
+                el('p', { className: 'muted-copy' }, item.dPic))),
+            el('div', { className: 'row-between mono-label', style: { borderTop: '1px solid var(--border)', paddingTop: '6px' } },
+              el('span', { className: 'stamp stamp-miss' }, 'NEEDS CLARIFICATION'),
+              el('span', {}, 'RETURN ↻')))));
+        return wrap;
+      }));
+    }
+
+    function renderSignoffBanner() {
+      const openBlockers = BRIEF_FIELDS.filter(f => !state.brief?.[f.key]?.confirmed);
+      const sbEl = document.getElementById('signoff-banner');
+      if (openBlockers.length) {
+        sbEl.style.borderColor = 'var(--miss)';
+        sbEl.style.background = 'var(--miss-bg)';
+        sbEl.replaceChildren(
+          el('div', {},
+            el('div', { className: 'mono-label', style: { color: 'var(--miss)' } }, 'SCOPE COMPLETENESS CHECK'),
+            el('div', { style: { fontSize: '13px', fontWeight: '700' } }, `${openBlockers.length} unconfirmed field(s)`),
+            el('div', { className: 'muted-copy' }, `Unconfirmed: ${openBlockers.map(b => b.label).join(', ')}`)),
+          el('span', { className: 'stamp stamp-miss' }, '✕ INCOMPLETE'));
+      } else {
+        sbEl.style.borderColor = 'var(--conf)';
+        sbEl.style.background = 'var(--conf-bg)';
+        sbEl.replaceChildren(
+          el('div', {},
+            el('div', { className: 'mono-label', style: { color: 'var(--conf)' } }, 'SCOPE COMPLETENESS CHECK'),
+            el('div', { style: { fontSize: '13px', fontWeight: '700' } }, 'All core fields are marked confirmed'),
+            el('div', { className: 'muted-copy' }, 'Obtain explicit written client approval before starting work.')),
+          el('span', { className: 'stamp stamp-conf' }, '✓ COMPLETE'));
+      }
+      renderBackendSignoffBar();
+    }
+
+    async function renderBackendSignoffBar() {
+      const bar = document.getElementById('backend-signoff-bar');
+      if (!bar) return;
+      const proj = getActiveProject();
+      if (!apiConfig.online || !proj.backendId) {
+        bar.classList.add('is-hidden');
+        bar.replaceChildren();
+        return;
+      }
+      try {
+        const check = await apiFetch(`/api/v1/projects/${proj.backendId}/approvals/check`);
+        bar.classList.remove('is-hidden');
+        const profileSelect = el('select', {
+          'aria-label': 'Review profile',
+          style: { width: 'auto', padding: '4px 8px', fontSize: '12px' },
+          onChange: async e => {
+            try {
+              await apiFetch(`/api/v1/projects/${proj.backendId}/review-profile`, {
+                method: 'PUT',
+                body: { profile_name: e.target.value }
+              });
+              toast(`PROFILE: ${e.target.value.toUpperCase()}`);
+              renderBackendSignoffBar();
+            } catch (err) { toast(`PROFILE ERROR: ${err.message}`); }
+          }
+        },
+        el('option', { value: 'freelancer_standard' }, 'Freelancer Standard'),
+        el('option', { value: 'agency_strict' }, 'Agency Strict'),
+        el('option', { value: 'mvp_fast_track' }, 'MVP Fast Track'));
+        profileSelect.value = check.profile_name || 'freelancer_standard';
+
+        const approveBtn = el('button', {
+          type: 'button',
+          className: `btn btn-sm ${check.can_approve ? 'btn-emerald' : 'btn-amber'}`,
+          onClick: async () => {
+            try {
+              await apiFetch(`/api/v1/projects/${proj.backendId}/approvals`, {
+                method: 'POST',
+                body: {
+                  decision: check.can_approve ? 'approved' : 'changes_requested',
+                  approver_name: 'Workspace Reviewer',
+                  approver_role: 'freelancer',
+                  notes: check.can_approve ? 'Approved via BriefReady Studio' : `${check.blocker_count} blocker(s) open`
+                }
+              });
+              toast(check.can_approve ? 'PROJECT APPROVED ON BACKEND' : 'LOGGED CHANGES REQUESTED');
+              renderBackendSignoffBar();
+            } catch (err) { toast(`APPROVAL BLOCKED: ${err.message}`); }
+          }
+        }, check.can_approve ? '✓ Approve Sign-Off' : `Request Changes (${check.blocker_count})`);
+
+        const versionsBtn = el('button', {
+          type: 'button',
+          className: 'btn btn-sm btn-sky',
+          onClick: () => openVersionsModal(proj)
+        }, `History (v${check.version_number})`);
+
+        const rulesBtn = el('button', {
+          type: 'button',
+          className: 'btn btn-sm btn-violet',
+          onClick: () => openRulesModal(proj)
+        }, 'Rules & Audit');
+
+        const blockerNodes = Array.isArray(check.blockers) && check.blockers.length
+          ? [el('div', { style: { width: '100%', display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid var(--border)' } },
+              ...check.blockers.slice(0, 6).map(b => el('span', { className: 'stamp stamp-miss', title: b.reason || b.message || '' }, `✕ ${b.title || b.label || b.code || 'Blocker'}`)))]
+          : [];
+
+        bar.replaceChildren(
+          el('div', { className: 'btn-group', style: { flexWrap: 'wrap' } },
+            el('span', { className: 'stamp stamp-ink' }, `v${check.version_number}`),
+            el('span', { className: 'mono-label' }, `Engine: ${proj.backendMeta?.extraction_engine || 'rule_engine'}`),
+            el('span', { className: `stamp ${check.can_approve ? 'stamp-conf' : 'stamp-miss'}` },
+              check.can_approve ? 'READY TO APPROVE' : `${check.blocker_count} BLOCKER(S)`)),
+          el('div', { className: 'btn-group', style: { flexWrap: 'wrap' } }, profileSelect, versionsBtn, rulesBtn, approveBtn),
+          ...blockerNodes);
+      } catch {
+        bar.classList.add('is-hidden');
+      }
+    }
+
+    function renderBriefSection() {
+      renderSignoffBanner();
+      const fieldsEl = document.getElementById('brief-fields');
+      fieldsEl.replaceChildren(...BRIEF_FIELDS.map(f => {
+        const entry = state.brief[f.key] || { value: '', confirmed: false, source: 'none' };
+        const inputId = `brief-inp-${f.key}`;
+        const statusBadge = el('span', { className: `stamp ${entry.confirmed ? 'stamp-conf' : 'stamp-miss'}` }, entry.confirmed ? '✓ CONFIRMED' : '✕ TO BE CONFIRMED');
+        const confirmBtn = el('button', {
+          type: 'button',
+          className: `btn btn-sm ${entry.confirmed ? '' : 'btn-emerald'}`,
+          onClick: () => {
+            const cur = state.brief[f.key] || { value: '', confirmed: false, source: 'none' };
+            if (!cur.value.trim()) { toast('TYPE A VALUE FIRST'); return; }
+            cur.confirmed = !cur.confirmed;
+            cur.source = cur.confirmed ? 'manual_confirmed' : 'manual_draft';
+            state.brief[f.key] = cur;
+            markDeskCleared(3);
+            renderSignoffBanner();
+            renderHUD();
+            scheduleSave();
+            if (apiConfig.online && state.backendId) {
+              const patch = {};
+              if (f.key === 'deliverable' && cur.confirmed) patch.brief_summary = cur.value;
+              if (f.key === 'contentOwner' && cur.confirmed) patch.content_owner = cur.value;
+              if (f.key === 'deadline' && cur.confirmed && /^\d{4}-\d{2}-\d{2}$/.test(cur.value.trim())) {
+                patch.target_deadline = cur.value.trim();
+              }
+              if (f.key === 'budget' && cur.confirmed) {
+                const bp = parseBriefBudgetInput(cur.value);
+                if (bp) {
+                  patch.budget_amount = bp.amount;
+                  patch.budget_currency = bp.currency;
+                }
+              }
+              // Also persist full markdown brief snapshot for pages/features/DoD edits.
+              patch.brief_markdown = buildMarkdownExport(getActiveProject());
+              if (Object.keys(patch).length) {
+                apiFetch(`/api/v1/projects/${state.backendId}`, { method: 'PATCH', body: patch })
+                  .then(() => { toast('BRIEF SAVED TO DB'); renderBackendSignoffBar(); })
+                  .catch(() => {});
+              }
+            }
+          }
+        }, entry.confirmed ? 'Unconfirm' : '✓ Confirm');
+
+        const inp = el('input', {
+          id: inputId,
+          type: 'text',
+          value: entry.value || '',
+          placeholder: 'TO BE CONFIRMED — type here, then click Confirm Fact',
+          onInput: e => {
+            state.brief[f.key] = { value: e.target.value, confirmed: false, source: e.target.value.trim() ? 'manual_draft' : 'none' };
+            statusBadge.className = 'stamp stamp-miss';
+            statusBadge.textContent = '✕ DRAFT (UNCONFIRMED)';
+            confirmBtn.textContent = 'Confirm Fact';
+            markDeskCleared(3);
+            renderSignoffBanner();
+            scheduleSave();
+          }
+        });
+
+        return el('div', { className: 'card-sub' },
+          el('div', { className: 'row-between', style: { marginBottom: '6px' } },
+            el('label', { for: inputId, className: 'mono-label' }, f.label),
+            el('div', { className: 'btn-group' }, statusBadge, confirmBtn)),
+          inp);
+      }));
+      renderChecklist();
+    }
+
+    function renderChecklist() {
+      const box = document.getElementById('checklist-box');
+      const items = state.checklist || [];
+      const prog = document.getElementById('checklist-progress');
+      if (prog) {
+        const doneCount = items.filter(i => i.done).length;
+        const confCount = items.filter(i => i.conf).length;
+        prog.textContent = `${doneCount}/${items.length} done · ${confCount} confirmed`;
+      }
+      box.replaceChildren(...items.map(item => {
+        const saveTitle = () => {
+          if (apiConfig.online && state.backendId && item.backendId && item.text.trim()) {
+            apiFetch(`/api/v1/projects/${state.backendId}/deliverables/${item.backendId}`, {
+              method: 'PATCH',
+              body: { title: item.text.trim() }
+            }).catch(() => {});
+          }
+        };
+        const textInp = el('input', {
+          type: 'text',
+          'aria-label': 'Deliverable description',
+          value: item.text,
+          style: { flex: '1', padding: '5px 8px', textDecoration: item.done ? 'line-through' : 'none', opacity: item.done ? '0.6' : '1' },
+          onInput: e => { item.text = e.target.value; scheduleSave(); },
+          onBlur: saveTitle,
+          onKeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }
+        });
+        const badgeOrBtn = item.conf
+          ? el('span', { className: 'stamp stamp-conf' }, '✓ CONF')
+          : el('button', {
+            type: 'button',
+            className: 'btn btn-sm',
+            onClick: () => {
+              item.conf = true;
+              markDeskCleared(3);
+              renderChecklist();
+              scheduleSave();
+              if (apiConfig.online && state.backendId && item.backendId) {
+                apiFetch(`/api/v1/projects/${state.backendId}/deliverables/${item.backendId}`, { method: 'PATCH', body: { is_confirmed: true } }).catch(() => {});
+              }
+            }
+          }, 'Confirm');
+
+        return el('div', { className: 'card-sub', style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px' } },
+          el('input', {
+            type: 'checkbox',
+            checked: item.done,
+            'aria-label': `Mark "${item.text}" complete`,
+            style: { width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--accent)' },
+            onChange: e => {
+              item.done = e.target.checked;
+              textInp.style.textDecoration = item.done ? 'line-through' : 'none';
+              textInp.style.opacity = item.done ? '0.6' : '1';
+              markDeskCleared(3);
+              scheduleSave();
+              if (apiConfig.online && state.backendId && item.backendId) {
+                apiFetch(`/api/v1/projects/${state.backendId}/deliverables/${item.backendId}`, { method: 'PATCH', body: { status: item.done ? 'done' : 'pending' } }).catch(() => {});
+              }
+            }
+          }),
+          textInp,
+          badgeOrBtn,
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-danger',
+            'aria-label': `Delete "${item.text}"`,
+            onClick: () => {
+              state.checklist = state.checklist.filter(x => x.id !== item.id);
+              renderChecklist();
+              scheduleSave();
+              if (apiConfig.online && state.backendId && item.backendId) {
+                apiFetch(`/api/v1/projects/${state.backendId}/deliverables/${item.backendId}`, { method: 'DELETE' }).catch(() => {});
+              }
+            }
+          }, '×'));
+      }));
+    }
+
+    function renderDispatchSection() {
+      document.getElementById('questions-pre').textContent = buildQuestionsText(getActiveProject());
+      document.querySelectorAll('.fmt-btn').forEach(b => {
+        const on = b.dataset.fmt === state.fmt;
+        b.setAttribute('aria-pressed', String(on));
+        b.style.background = on ? 'var(--ink)' : 'var(--panel)';
+        b.style.color = on ? 'var(--panel)' : 'var(--ink)';
+      });
+
+      const proj = getActiveProject();
+      const bAlerts = apiConfig.online && proj.backendId ? (proj.backendMeta?.alerts || []) : [];
+      const hasBackendAlerts = bAlerts.length > 0;
+
+      const conflictsBox = document.getElementById('conflicts-box');
+      if (!hasBackendAlerts && state.conflicts?.length) {
+        conflictsBox.classList.remove('is-hidden');
+        conflictsBox.replaceChildren(
+          el('div', { className: 'card-sub', style: { borderColor: 'var(--miss)', background: 'var(--miss-bg)' } },
+            el('div', { className: 'mono-label', style: { color: 'var(--miss)', marginBottom: '4px' } }, '✕ CONFLICT WITH CONFIRMED FACT'),
+            ...state.conflicts.map(c => el('div', { style: { fontSize: '12px', marginBottom: '2px' } }, `• ${c}`)),
+            el('div', { className: 'muted-copy', style: { fontSize: '11px', marginTop: '4px' } }, 'Existing confirmed values were preserved. Update Desk 4 manually if the client changed their mind.')));
+      } else {
+        conflictsBox.classList.add('is-hidden');
+        conflictsBox.replaceChildren();
+      }
+
+      const saBox = document.getElementById('scope-alert-box');
+      if (!hasBackendAlerts && state.scopeAlerts?.length) {
+        saBox.classList.remove('is-hidden');
+        saBox.replaceChildren(
+          el('div', { className: 'card-sub', style: { borderColor: 'var(--unc)', background: 'var(--unc-bg)' } },
+            el('div', { className: 'mono-label', style: { color: 'var(--unc)', marginBottom: '4px' } }, '! SCOPE EXPANSION ALERT'),
+            ...state.scopeAlerts.map(a => el('div', { style: { fontSize: '12px', marginBottom: '2px' } }, `• ${a}`)),
+            el('div', { className: 'muted-copy', style: { fontSize: '11px', marginTop: '4px' } }, 'New deliverables detected relative to the original request — reassess timeline & budget.')));
+      } else {
+        saBox.classList.add('is-hidden');
+        saBox.replaceChildren();
+      }
+
+      const rdBox = document.getElementById('reply-diff');
+      if (state.diffLog?.length) {
+        rdBox.replaceChildren(...state.diffLog.map(l => el('div', { style: { padding: '5px 7px', marginBottom: '4px', background: 'var(--conf-bg)', color: 'var(--conf)', borderLeft: '2px solid var(--conf)' } }, l)));
+      } else {
+        rdBox.textContent = 'No reply applied yet.';
+      }
+      document.getElementById('undo-reply-btn').disabled = !(state.undoStack && state.undoStack.length > 0);
+
+      const qBox = document.getElementById('backend-questions-list');
+      const bQuestions = apiConfig.online && proj.backendId ? (proj.backendMeta?.questions || []) : [];
+      if (qBox) {
+        if (bQuestions.length) {
+          qBox.classList.remove('is-hidden');
+          qBox.replaceChildren(
+            el('div', { className: 'mono-label' }, `CLARIFICATION QUESTIONS (${bQuestions.length})`),
+            ...bQuestions.map(q => {
+              const ansInp = el('input', {
+                type: 'text',
+                value: q.answer_text || '',
+                placeholder: 'Type answer or note...',
+                style: { flex: '1', padding: '5px 8px', fontSize: '12px' }
+              });
+              const ansBtn = el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-emerald',
+                onClick: async () => {
+                  try {
+                    const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/questions/${q.id}`, {
+                      method: 'PATCH',
+                      body: { status: 'answered', answer_text: ansInp.value.trim() || 'Answered' }
+                    });
+                    Object.assign(q, updated);
+                    renderDispatchSection();
+                    toast('QUESTION ANSWERED');
+                  } catch (err) { toast(`ERROR: ${err.message}`); }
+                }
+              }, 'Answer');
+              const togBtn = el('button', {
+                type: 'button',
+                className: 'btn btn-sm btn-subtle',
+                onClick: async () => {
+                  const nextSt = q.status === 'dismissed' ? 'open' : 'dismissed';
+                  try {
+                    const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/questions/${q.id}`, {
+                      method: 'PATCH',
+                      body: { status: nextSt }
+                    });
+                    Object.assign(q, updated);
+                    renderDispatchSection();
+                    toast(`QUESTION ${nextSt.toUpperCase()}`);
+                  } catch (err) { toast(`ERROR: ${err.message}`); }
+                }
+              }, q.status === 'dismissed' ? 'Reopen' : 'Dismiss');
+              const stTone = q.status === 'answered' ? 'stamp-conf' : q.status === 'dismissed' ? 'stamp-ink' : 'stamp-unc';
+              return el('div', { className: 'card-sub stack', style: { gap: '6px' } },
+                el('div', { className: 'row-between' },
+                  el('span', { className: 'stamp stamp-ink' }, q.priority || 'P2'),
+                  el('span', { className: `stamp ${stTone}` }, (q.status || 'open').toUpperCase())),
+                el('div', { style: { fontSize: '13px', fontWeight: '600' } }, q.question_text),
+                el('div', { className: 'add-row' }, ansInp, ansBtn, togBtn));
+            }));
+        } else {
+          qBox.classList.add('is-hidden');
+          qBox.replaceChildren();
+        }
+      }
+
+      const aBox = document.getElementById('backend-alerts-box');
+      if (aBox) {
+        if (bAlerts.length) {
+          aBox.classList.remove('is-hidden');
+          aBox.replaceChildren(
+            el('div', { className: 'mono-label' }, `SCOPE INTELLIGENCE ALERTS (${bAlerts.filter(a => !a.is_resolved).length} OPEN)`),
+            ...bAlerts.map(a => {
+              const sevTone = (a.severity === 'critical' || a.severity === 'high') ? 'stamp-miss' : 'stamp-unc';
+              return el('div', { className: 'card-sub row-between', style: { opacity: a.is_resolved ? '0.65' : '1' } },
+                el('div', { style: { flex: '1', minWidth: '0' } },
+                  el('div', { className: 'btn-group', style: { marginBottom: '3px' } },
+                    el('span', { className: `stamp ${a.is_resolved ? 'stamp-conf' : sevTone}` }, a.is_resolved ? 'RESOLVED' : (a.severity || 'MEDIUM').toUpperCase()),
+                    el('span', { className: 'mono-label' }, a.alert_type || 'alert')),
+                  el('div', { style: { fontSize: '12.5px', fontWeight: '700' } }, a.title),
+                  el('div', { className: 'muted-copy', style: { fontSize: '12px' } }, a.description)),
+                el('button', {
+                  type: 'button',
+                  className: `btn btn-sm ${a.is_resolved ? 'btn-subtle' : 'btn-emerald'}`,
+                  onClick: async () => {
+                    try {
+                      const updated = await apiFetch(`/api/v1/projects/${proj.backendId}/alerts/${a.id}`, {
+                        method: 'PATCH',
+                        body: { is_resolved: !a.is_resolved, resolution_note: !a.is_resolved ? 'Resolved in BriefReady Studio' : '' }
+                      });
+                      Object.assign(a, updated);
+                      renderMirrorSection();
+                      renderDispatchSection();
+                      renderBackendSignoffBar();
+                      toast(updated.is_resolved ? 'ALERT RESOLVED' : 'ALERT REOPENED');
+                    } catch (err) { toast(`ALERT ERROR: ${err.message}`); }
+                  }
+                }, a.is_resolved ? 'Reopen' : 'Resolve'));
+            }));
+        } else {
+          aBox.classList.add('is-hidden');
+          aBox.replaceChildren();
+        }
+      }
+    }
+
+    function renderAllSections() {
+      renderAuditSection();
+      renderMirrorSection();
+      renderBriefSection();
+      renderDispatchSection();
+      renderHUD();
+      scheduleSave();
+    }
+
+    function markDeskCleared(idx) {
+      if (state.cleared[idx]) return;
+      state.cleared[idx] = true;
+      renderHUD();
+      scheduleSave();
+    }
+
+    function selectDesk(idx) {
+      const drawer = document.getElementById('desk-drawer');
+      const wasClosed = !drawer.classList.contains('is-open');
+      if (wasClosed) lastFocusedBeforeDrawer = document.activeElement;
+
+      appData.activeDesk = idx;
+      if (idx === 0) {
+        const srcTa = document.getElementById('source-input');
+        if (srcTa && srcTa.value !== (state.sourceText || '')) srcTa.value = state.sourceText || '';
+      }
+      if (window.innerWidth <= 768) {
+        renderHUD();
+        document.getElementById(`sec-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const meta = DESK_META[idx] || DESK_META[0];
+      document.documentElement.style.setProperty('--desk-accent', meta.accent);
+      document.getElementById('drawer-kicker').textContent = meta.kicker;
+      document.getElementById('drawer-title').textContent = meta.title;
+      document.querySelectorAll('.drawer-section').forEach((p, i) => p.classList.toggle('is-active', i === idx));
+      drawer.className = `hud-surface is-open desk-mode-${idx}`;
+      document.body.classList.add('drawer-open');
+      renderHUD();
+      officeCanvas?.focusDesk?.(idx);
+      if (wasClosed) setTimeout(() => document.getElementById('drawer-prev-btn')?.focus(), 60);
+    }
+
+    function closeDrawer() {
+      document.getElementById('desk-drawer').classList.remove('is-open');
+      document.body.classList.remove('drawer-open');
+      renderHUD();
+      if (lastFocusedBeforeDrawer && typeof lastFocusedBeforeDrawer.focus === 'function') {
+        lastFocusedBeforeDrawer.focus();
+        lastFocusedBeforeDrawer = null;
+      }
+    }
+
+    function flashQuote(id) {
+      const mark = document.getElementById(`hl-${id}`);
+      if (mark) {
+        mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        mark.classList.remove('hl-flash');
+        void mark.offsetWidth;
+        mark.classList.add('hl-flash');
+      } else {
+        toast('MISSING ITEM — NOT IN SOURCE TEXT');
+      }
+    }
+
+    function toggleFlip(wrap) {
+      const next = !wrap.classList.contains('is-flipped');
+      wrap.classList.toggle('is-flipped', next);
+      wrap.setAttribute('aria-pressed', String(next));
+      markDeskCleared(2);
+    }
+
+    function switchProject(id) {
+      if (!appData.openTabIds.includes(id)) appData.openTabIds.push(id);
+      appData.currentProjectId = id;
+      document.getElementById('source-input').value = state.sourceText || '';
+      document.getElementById('reply-input').value = '';
+      updateRestorePiiBtn();
+      renderAllSections();
+    }
+
+    function closeProjectTab(id) {
+      if ((appData.openTabIds || []).length <= 1) return;
+      const idx = appData.openTabIds.indexOf(id);
+      if (idx === -1) return;
+      appData.openTabIds.splice(idx, 1);
+      if (appData.currentProjectId === id) {
+        appData.currentProjectId = appData.openTabIds[Math.max(0, idx - 1)];
+      }
+      document.getElementById('source-input').value = state.sourceText || '';
+      document.getElementById('reply-input').value = '';
+      updateRestorePiiBtn();
+      renderAllSections();
+      toast('TAB CLOSED (STILL IN ALL PROJECTS)');
+    }
+
+    function deleteProjectPermanent(id) {
+      if (appData.projects.length <= 1) return;
+      const idx = appData.projects.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const removed = appData.projects.splice(idx, 1)[0];
+      appData.openTabIds = (appData.openTabIds || []).filter(tid => tid !== id);
+      if (!appData.openTabIds.length) appData.openTabIds.push(appData.projects[0].id);
+      closedTabUndo = { project: removed, idx };
+      if (appData.currentProjectId === id) appData.currentProjectId = appData.openTabIds[0];
+      if (apiConfig.online && removed.backendId) {
+        apiFetch(`/api/v1/projects/${removed.backendId}`, { method: 'DELETE' }).catch(() => {});
+      }
+      document.getElementById('source-input').value = state.sourceText || '';
+      document.getElementById('reply-input').value = '';
+      updateRestorePiiBtn();
+      renderAllSections();
+      document.getElementById('error-banner-text').textContent = `Deleted "${removed.name}".`;
+      document.getElementById('banner-undo-btn').classList.remove('is-hidden');
+      document.getElementById('error-banner').classList.add('is-visible');
+    }
+
+    function updateRestorePiiBtn() {
+      const btn = document.getElementById('restore-pii-btn');
+      const hasMasked = state.rawUnmaskedText && state.rawUnmaskedText !== state.sourceText;
+      btn.classList.toggle('is-hidden', !hasMasked);
+    }
+
+    async function ensureBackendProject(proj) {
+      if (!apiConfig.online) return null;
+      if (proj.backendId) return proj.backendId;
+      const created = await apiFetch('/api/v1/projects', {
+        method: 'POST',
+        body: {
+          name: proj.name,
+          project_type: toBackendType(proj.category),
+          mask_pii: false,
+          use_ai: true
+        }
+      });
+      proj.backendId = created.id;
+      return created.id;
+    }
+
+    function updateApiStatusUI() {
+      const btn = document.getElementById('api-status-btn');
+      if (btn) {
+        btn.textContent = apiConfig.online ? 'API: ONLINE' : 'API: LOCAL';
+        btn.className = `btn btn-sm hide-sm ${apiConfig.online ? 'btn-emerald' : 'btn-subtle'}`;
+      }
+      const st = document.getElementById('api-modal-status');
+      if (st) {
+        st.textContent = apiConfig.online
+          ? `Connected to ${apiConfig.baseUrl}`
+          : `Local offline mode (${apiConfig.lastError || 'backend not detected'})`;
+      }
+    }
+
+    async function checkBackendHealthAndSync(silent = true) {
+      try {
+        await apiFetch('/health', { timeoutMs: 2500 });
+        apiConfig.online = true;
+        apiConfig.lastError = '';
+        const list = await apiFetch('/api/v1/projects?limit=50');
+        if (Array.isArray(list) && list.length) {
+          const details = await Promise.all(list.slice(0, 12).map(p => apiFetch(`/api/v1/projects/${p.id}`).catch(() => null)));
+          details.filter(Boolean).forEach(detail => {
+            const match = appData.projects.find(p => p.backendId === detail.id || p.name === detail.name);
+            if (match) {
+              hydrateProjectFromBackend(detail, match);
+            } else {
+              const hp = hydrateProjectFromBackend(detail);
+              appData.projects.push(hp);
+              if (appData.openTabIds.length < 4 && !appData.openTabIds.includes(hp.id)) appData.openTabIds.push(hp.id);
+            }
+          });
+          document.getElementById('source-input').value = state.sourceText || '';
+          renderAllSections();
+        }
+        updateApiStatusUI();
+        apiFetch('/api/v1/meta/transparency').then(meta => {
+          const box = document.getElementById('welcome-transparency');
+          if (!box || !meta) return;
+          box.classList.remove('is-hidden');
+          box.textContent = `AI & Privacy: ${meta.limitations_statement || 'Gemini-powered extraction with quote verification.'}`;
+        }).catch(() => {});
+        if (!silent) toast('BACKEND CONNECTED & SYNCED');
+        return true;
+      } catch (err) {
+        apiConfig.online = false;
+        apiConfig.lastError = err?.message || 'unreachable';
+        updateApiStatusUI();
+        if (!silent) toast(`BACKEND OFFLINE — USING LOCAL MODE`);
+        return false;
+      }
+    }
+
+    async function runAnalysis() {
+      const ta = document.getElementById('source-input');
+      const { text: val, truncated } = clampInput(ta.value.trim());
+      if (!val) { toast('PASTE A CLIENT MESSAGE FIRST'); return; }
+      if (truncated) { ta.value = val; toast(`INPUT TRUNCATED TO ${MAX_INPUT_LENGTH} CHARS`); }
+      const proj = getActiveProject();
+      const analyzeBtn = document.getElementById('analyze-btn');
+      const prevBtnText = analyzeBtn ? analyzeBtn.textContent : '';
+
+      const useAi = apiConfig.engineMode !== 'local';
+      if (apiConfig.online) {
+        if (analyzeBtn) {
+          analyzeBtn.disabled = true;
+          analyzeBtn.textContent = useAi ? 'Analyzing with Gemini...' : 'Analyzing locally...';
+        }
+        officeCanvas?.spawnPackets('#F59E0B', 4);
+        toast(useAi ? 'ANALYZING WITH GEMINI — PLEASE WAIT...' : 'ANALYZING WITH LOCAL RULES...', true);
+        try {
+          const bid = await ensureBackendProject(proj);
+          if (!bid) throw new Error('Could not create backend project.');
+          const detail = await apiFetch(`/api/v1/projects/${bid}/analyze`, {
+            method: 'POST',
+            timeoutMs: 0,
+            body: { request_text: val, mask_pii: false, use_ai: useAi }
+          });
+          proj.sourceText = val;
+          proj.originalSourceText = val;
+          proj.rawUnmaskedText = val;
+          hydrateProjectFromBackend(detail, proj);
+          markDeskCleared(0);
+          markDeskCleared(1);
+          updateRestorePiiBtn();
+          renderAllSections();
+          selectDesk(1);
+          const eng = proj.backendMeta?.extraction_engine || 'rule_engine';
+          const geminiCount = (detail.findings || []).filter(f => f.origin === 'gemini').length;
+          toast(`ANALYSIS COMPLETE (${eng}${geminiCount ? `, ${geminiCount} Gemini findings` : ''})`, true);
+          return;
+        } catch (err) {
+          if (err && err.status === 409 && proj.backendId) {
+            try {
+              const existingDetail = await apiFetch(`/api/v1/projects/${proj.backendId}`, { timeoutMs: 0 });
+              hydrateProjectFromBackend(existingDetail, proj);
+              markDeskCleared(0);
+              markDeskCleared(1);
+              updateRestorePiiBtn();
+              renderAllSections();
+              selectDesk(1);
+              toast(`ALREADY ANALYZED — LOADED FROM DB (${proj.backendMeta?.extraction_engine || 'backend'})`, true);
+              return;
+            } catch { /* fall through to fallback toast */ }
+          }
+          toast(`BACKEND/GEMINI ERROR: ${err.message} — USING LOCAL FALLBACK`);
+        } finally {
+          if (analyzeBtn) {
+            analyzeBtn.disabled = false;
+            analyzeBtn.textContent = prevBtnText || 'Analyze Request';
+          }
+        }
+      }
+
+      proj.sourceText = val;
+      proj.originalSourceText = val;
+      proj.rawUnmaskedText = val;
+      const parsed = parseBrief(val);
+      proj.items = parsed.items;
+      proj.brief = parsed.brief;
+      proj.checklist = parsed.checklist;
+      proj.conflicts = [];
+      proj.scopeAlerts = [];
+      proj.diffLog = [];
+      proj.undoStack = [];
+      markDeskCleared(0);
+      markDeskCleared(1);
+      updateRestorePiiBtn();
+      renderAllSections();
+      selectDesk(1);
+      officeCanvas?.spawnPackets('#F59E0B', 4);
+      toast('LOCAL OFFLINE ANALYSIS COMPLETE', true);
+    }
+
+    async function copyText(text, msg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+        else {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        toast(msg);
+      } catch { toast('COPY FAILED — USE MANUAL SELECT'); }
+    }
+
+    // Event Wiring
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem(THEME_KEY, nextDark ? 'dark' : 'light');
+      applyThemeUI(nextDark);
+    });
+    document.getElementById('guide-btn').addEventListener('click', () => welcomeDialog.open());
+    document.getElementById('persist-btn').addEventListener('click', () => {
+      appData.persistEnabled = !appData.persistEnabled;
+      if (appData.persistEnabled) {
+        const res = saveAppDataNow(appData);
+        if (!res.ok) showBanner(res.error);
+        else toast('LOCAL BROWSER SAVE ENABLED', true);
+      } else {
+        clearSavedStorage();
+        toast('LOCAL SAVE OFF · STORAGE CLEARED');
+      }
+      updatePersistBtn();
+    });
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      openConfirm({
+        title: 'Reset All Workspaces?',
+        message: 'This resets all projects, edits, and checklists back to the starter examples.',
+        confirmLabel: 'Reset Everything',
+        onConfirm: () => {
+          clearSavedStorage();
+          appData = createDefaultAppData();
+          document.getElementById('source-input').value = state.sourceText;
+          document.getElementById('reply-input').value = '';
+          updatePersistBtn();
+          updateRestorePiiBtn();
+          selectDesk(0);
+          renderAllSections();
+          toast('WORKSPACE RESET');
+        }
+      });
+    });
+
+    document.querySelectorAll('.dock-btn').forEach(btn => btn.addEventListener('click', () => selectDesk(Number(btn.dataset.st))));
+    document.getElementById('drawer-prev-btn').addEventListener('click', () => {
+      selectDesk(Math.max(0, appData.activeDesk - 1));
+    });
+    document.getElementById('drawer-next-btn').addEventListener('click', () => {
+      selectDesk(Math.min(4, appData.activeDesk + 1));
+    });
+    document.getElementById('brand-home-btn').addEventListener('click', () => {
+      if (window.innerWidth <= 768) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      officeCanvas?.resetOverview?.();
+      closeDrawer();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.body.classList.contains('drawer-open') && !document.querySelector('.modal-overlay.is-open')) {
+        officeCanvas?.resetOverview?.();
+        closeDrawer();
+      }
+    });
+    document.getElementById('all-projects-btn').addEventListener('click', () => {
+      renderAllProjectsList();
+      allProjectsDialog.open();
+    });
+    document.getElementById('all-proj-close-btn').addEventListener('click', () => allProjectsDialog.close());
+    document.getElementById('all-proj-new-btn').addEventListener('click', () => {
+      allProjectsDialog.close();
+      openProjModal('create', null, `Client Project #${appData.projects.length + 1}`);
+    });
+    document.getElementById('fallback-open-btn').addEventListener('click', () => selectDesk(0));
+
+    document.querySelectorAll('.sample-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = SAMPLES[btn.dataset.sample] || SAMPLES.proposal;
+        document.getElementById('source-input').value = val;
+        runAnalysis();
+      });
+    });
+
+    document.getElementById('redact-pii-btn').addEventListener('click', () => {
+      const ta = document.getElementById('source-input');
+      if (!state.rawUnmaskedText) state.rawUnmaskedText = ta.value;
+      const { text: masked, maskedCount } = maskPII(ta.value);
+      if (!maskedCount) { toast('NO EMAILS OR PHONES DETECTED'); return; }
+      ta.value = masked; state.sourceText = masked;
+      const parsed = parseBrief(masked);
+      state.items = parsed.items; state.brief = parsed.brief; state.checklist = parsed.checklist;
+      updateRestorePiiBtn(); renderAllSections(); toast(`MASKED ${maskedCount} ITEM(S)`);
+    });
+
+    document.getElementById('restore-pii-btn').addEventListener('click', () => {
+      if (!state.rawUnmaskedText) return;
+      document.getElementById('source-input').value = state.rawUnmaskedText;
+      state.sourceText = state.rawUnmaskedText;
+      const parsed = parseBrief(state.rawUnmaskedText);
+      state.items = parsed.items; state.brief = parsed.brief; state.checklist = parsed.checklist;
+      updateRestorePiiBtn(); renderAllSections(); toast('ORIGINAL TEXT RESTORED');
+    });
+
+    document.getElementById('clear-draft-btn').addEventListener('click', () => {
+      state.sourceText = ''; state.originalSourceText = ''; state.rawUnmaskedText = '';
+      state.items = []; state.checklist = [];
+      document.getElementById('source-input').value = '';
+      updateRestorePiiBtn(); renderAllSections(); toast('DRAFT CLEARED');
+    });
+
+    function updateEngineModeUI() {
+      const isGemini = apiConfig.engineMode !== 'local';
+      document.querySelectorAll('.engine-btn').forEach(btn => {
+        const active = (btn.dataset.engine === 'gemini') === isGemini;
+        btn.setAttribute('aria-pressed', String(active));
+        btn.classList.toggle('btn-accent', active && isGemini);
+        btn.classList.toggle('btn-sky', active && !isGemini);
+        btn.classList.toggle('btn-subtle', !active);
+      });
+      const hint = document.getElementById('engine-mode-hint');
+      if (hint) {
+        hint.textContent = isGemini ? 'Gemini-only · No timeout' : 'Instant local rules · No AI';
+      }
+    }
+    document.querySelectorAll('.engine-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        apiConfig.engineMode = btn.dataset.engine === 'local' ? 'local' : 'gemini';
+        try { localStorage.setItem(ENGINE_MODE_KEY, apiConfig.engineMode); } catch { /* ignore */ }
+        updateEngineModeUI();
+        toast(apiConfig.engineMode === 'gemini' ? 'MODE: GEMINI AI' : 'MODE: LOCAL RULE ENGINE');
+      });
+    });
+    updateEngineModeUI();
+
+    document.getElementById('analyze-btn').addEventListener('click', runAnalysis);
+    document.querySelectorAll('#audit-filters button').forEach(btn => btn.addEventListener('click', () => { state.filter = btn.dataset.filter; renderAuditSection(); }));
+    document.getElementById('to-desk-3-btn').addEventListener('click', () => selectDesk(2));
+    document.getElementById('flip-all-btn').addEventListener('click', () => {
+      const cards = Array.from(document.querySelectorAll('.flip-wrap'));
+      const shouldOpen = cards.some(c => !c.classList.contains('is-flipped'));
+      cards.forEach(c => { c.classList.toggle('is-flipped', shouldOpen); c.setAttribute('aria-pressed', String(shouldOpen)); });
+      document.getElementById('flip-all-btn').textContent = shouldOpen ? 'Reset Flips' : 'Flip All Cards';
+      if (shouldOpen && cards.length) markDeskCleared(2);
+    });
+    document.getElementById('to-desk-4-btn').addEventListener('click', () => selectDesk(3));
+
+    document.getElementById('new-ck-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('add-ck-btn').click();
+      }
+    });
+    document.getElementById('add-ck-btn').addEventListener('click', async () => {
+      const inp = document.getElementById('new-ck-input');
+      const v = inp.value.trim();
+      if (!v) return;
+      const proj = getActiveProject();
+      const item = { id: `ck_${Date.now()}`, text: v, done: false, conf: true };
+      proj.checklist.push(item);
+      inp.value = ''; markDeskCleared(3); renderChecklist(); scheduleSave();
+      if (apiConfig.online && proj.backendId) {
+        try {
+          const created = await apiFetch(`/api/v1/projects/${proj.backendId}/deliverables`, {
+            method: 'POST',
+            body: { title: v, is_confirmed: true }
+          });
+          item.backendId = created.id;
+        } catch { /* keep local item */ }
+      }
+    });
+    document.getElementById('to-desk-5-btn').addEventListener('click', () => selectDesk(4));
+
+    document.querySelectorAll('.fmt-btn').forEach(btn => btn.addEventListener('click', () => { state.fmt = btn.dataset.fmt; renderDispatchSection(); scheduleSave(); }));
+    document.getElementById('copy-questions-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      const txt = buildQuestionsText(proj);
+      copyText(txt, `COPIED ${state.fmt.toUpperCase()} QUESTIONS`);
+      markDeskCleared(4);
+    });
+    document.getElementById('copy-md-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      let md = buildMarkdownExport(proj);
+      if (apiConfig.online && proj.backendId) {
+        try { md = await apiFetch(`/api/v1/projects/${proj.backendId}/brief/markdown`, { rawText: true }); } catch { /* fallback */ }
+      }
+      copyText(md, 'BRIEF MARKDOWN COPIED');
+    });
+    document.getElementById('download-md-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      let md = buildMarkdownExport(proj);
+      if (apiConfig.online && proj.backendId) {
+        try { md = await apiFetch(`/api/v1/projects/${proj.backendId}/brief/markdown`, { rawText: true }); } catch { /* fallback */ }
+      }
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.md`; a.click(); URL.revokeObjectURL(url);
+      toast('MARKDOWN BRIEF DOWNLOADED');
+    });
+    document.getElementById('desk5-history-btn').addEventListener('click', () => {
+      const proj = getActiveProject();
+      if (!apiConfig.online || !proj.backendId) {
+        toast('CONNECT BACKEND FOR VERSION HISTORY');
+        return;
+      }
+      openVersionsModal(proj);
+    });
+    document.getElementById('download-json-btn').addEventListener('click', () => {
+      const blob = new Blob([buildJsonExport(getActiveProject())], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.json`; a.click(); URL.revokeObjectURL(url);
+      toast('JSON DOWNLOADED');
+    });
+    document.getElementById('print-btn').addEventListener('click', () => {
+      const prevTitle = document.title; document.title = `${PRODUCT_NAME} — ${state.name}`; window.print(); document.title = prevTitle;
+    });
+
+    document.getElementById('sim-reply-btn').addEventListener('click', () => {
+      document.getElementById('reply-input').value = 'Launch by 15/06/2027. Our team will provide all copy and photos. Done means live on our domain and tested on mobile. Also, please add payments and an admin dashboard.';
+    });
+    document.getElementById('apply-reply-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      const rawReply = document.getElementById('reply-input').value;
+      const trimmed = rawReply.trim();
+      if (!trimmed) { toast('PASTE A CLIENT REPLY FIRST'); return; }
+
+      const replyBtn = document.getElementById('apply-reply-btn');
+      const prevBtnText = replyBtn ? replyBtn.textContent : '';
+
+      const useAi = apiConfig.engineMode !== 'local';
+      if (apiConfig.online && proj.backendId) {
+        if (replyBtn) {
+          replyBtn.disabled = true;
+          replyBtn.textContent = useAi ? 'Analyzing Reply with Gemini...' : 'Analyzing Reply locally...';
+        }
+        officeCanvas?.spawnPackets('#F59E0B', 4);
+        toast(useAi ? 'ANALYZING REPLY WITH GEMINI — PLEASE WAIT...' : 'ANALYZING REPLY WITH LOCAL RULES...', true);
+        try {
+          const rData = await apiFetch(`/api/v1/projects/${proj.backendId}/replies`, {
+            method: 'POST',
+            timeoutMs: 0,
+            body: { reply_text: trimmed, use_ai: useAi }
+          });
+          if (!rData?.project) throw new Error('Invalid reply response from backend.');
+          hydrateProjectFromBackend(rData.project, proj);
+          const diffInfo = rData.diff_from_previous;
+          const diffLines = [];
+          if (rData.duplicate_detected) {
+            diffLines.push(`Duplicate reply ignored (${rData.idempotency_reason || 'already processed'}).`);
+          } else {
+            diffLines.push(`v${Math.max(1, (rData.version_number || 2) - 1)} → v${rData.version_number}: ${diffInfo?.summary || 'Reply processed and brief updated.'}`);
+            if (Array.isArray(diffInfo?.added_findings) && diffInfo.added_findings.length) {
+              diffLines.push(`Added: ${diffInfo.added_findings.map(x => x.title || x.canonical_key || x).join(', ')}`);
+            }
+            if (Array.isArray(diffInfo?.status_changes) && diffInfo.status_changes.length) {
+              diffLines.push(`Updated: ${diffInfo.status_changes.map(x => `${x.title || x.canonical_key} (${x.from} → ${x.to})`).join(', ')}`);
+            }
+          }
+          proj.diffLog = diffLines;
+          document.getElementById('source-input').value = proj.sourceText || '';
+          document.getElementById('reply-input').value = '';
+          updateRestorePiiBtn();
+          markDeskCleared(4);
+          markDeskCleared(1);
+          renderAllSections();
+          selectDesk(4);
+          const eng = proj.backendMeta?.extraction_engine || 'rule_engine';
+          const hasAlerts = (proj.conflicts.length || proj.scopeAlerts.length) > 0;
+          officeCanvas?.spawnPackets(hasAlerts ? '#F59E0B' : '#22C55E', 5);
+          toast(`UPDATED (v${rData.version_number} · ${eng})`, true);
+          return;
+        } catch (err) {
+          toast(`BACKEND REPLY ERROR: ${err.message} — USING LOCAL FALLBACK`);
+        } finally {
+          if (replyBtn) {
+            replyBtn.disabled = false;
+            replyBtn.textContent = prevBtnText || 'Apply Reply & Re-Audit';
+          }
+        }
+      }
+
+      const res = applyClientReplyToProject(proj, rawReply);
+      if (!res.ok) { toast('PASTE A CLIENT REPLY FIRST'); return; }
+      document.getElementById('source-input').value = proj.sourceText || '';
+      document.getElementById('reply-input').value = '';
+      updateRestorePiiBtn();
+      markDeskCleared(4);
+      markDeskCleared(1);
+      renderAllSections();
+      selectDesk(1);
+      officeCanvas?.spawnPackets(res.conflicts.length || res.scopeAlerts.length ? '#F59E0B' : '#22C55E', 5);
+      toast(res.conflicts.length ? 'CONFLICT DETECTED — REVIEW DESK 2 & DESK 5' : 'REPLY ADDED TO REQUEST — LOOPED TO DESK 2', true);
+    });
+    document.getElementById('undo-reply-btn').addEventListener('click', () => {
+      const proj = getActiveProject();
+      if (undoLastReply(proj)) {
+        document.getElementById('source-input').value = proj.sourceText || '';
+        updateRestorePiiBtn();
+        renderAllSections();
+        toast('REPLIED CHANGES UNDONE');
+      }
+    });
+
+    document.getElementById('welcome-skip-btn').addEventListener('click', () => welcomeDialog.close());
+    document.getElementById('welcome-own-btn').addEventListener('click', () => { welcomeDialog.close(); selectDesk(0); setTimeout(() => document.getElementById('source-input').focus(), 100); });
+    document.getElementById('welcome-demo-btn').addEventListener('click', () => {
+      welcomeDialog.close();
+      appData.currentProjectId = appData.projects[0].id;
+      document.getElementById('source-input').value = state.sourceText;
+      runAnalysis();
+    });
+
+    document.getElementById('proj-modal-cancel').addEventListener('click', () => projDialog.close());
+    document.getElementById('proj-modal-save').addEventListener('click', submitProjModal);
+    document.getElementById('proj-modal-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitProjModal(); });
+
+    async function submitProjModal() {
+      const val = document.getElementById('proj-modal-input').value.trim();
+      const cat = document.getElementById('proj-modal-cat').value || 'general';
+      if (!val) return;
+      if (projModalState.mode === 'rename') {
+        const p = appData.projects.find(x => x.id === projModalState.targetId);
+        if (p) {
+          p.name = val;
+          p.category = cat;
+          if (apiConfig.online && p.backendId) {
+            apiFetch(`/api/v1/projects/${p.backendId}`, { method: 'PATCH', body: { name: val, project_type: toBackendType(cat) } }).catch(() => {});
+          }
+        }
+      } else {
+        const p = makeProject(`proj_${Date.now()}`, val, '', cat);
+        appData.projects.push(p);
+        appData.openTabIds.push(p.id);
+        appData.currentProjectId = p.id;
+        document.getElementById('source-input').value = '';
+        document.getElementById('reply-input').value = '';
+        if (apiConfig.online) {
+          ensureBackendProject(p).catch(() => {});
+        }
+      }
+      projDialog.close(); updateRestorePiiBtn(); renderAllSections();
+      if (projModalState.mode === 'create') selectDesk(0);
+    }
+
+    async function openVersionsModal(proj) {
+      const listEl = document.getElementById('versions-list');
+      const diffBox = document.getElementById('versions-diff-box');
+      const fromSel = document.getElementById('diff-from-sel');
+      const toSel = document.getElementById('diff-to-sel');
+      listEl.replaceChildren(el('div', { className: 'mono-copy' }, 'Loading versions...'));
+      diffBox.textContent = 'Select two versions to compare changes.';
+      versionsDialog.open();
+      try {
+        const versions = await apiFetch(`/api/v1/projects/${proj.backendId}/versions`);
+        const opts = (versions || []).map(v => el('option', { value: String(v.version_number) }, `v${v.version_number} (${v.trigger_type})`));
+        fromSel.replaceChildren(...opts.map(o => o.cloneNode(true)));
+        toSel.replaceChildren(...opts.map(o => o.cloneNode(true)));
+        if (versions.length >= 2) {
+          fromSel.value = String(versions[1].version_number);
+          toSel.value = String(versions[0].version_number);
+        }
+        listEl.replaceChildren(...(versions || []).map(v =>
+          el('div', { className: 'card-sub stack', style: { gap: '4px' } },
+            el('div', { className: 'row-between' },
+              el('span', { className: 'stamp stamp-ink' }, `v${v.version_number} · ${v.trigger_type}`),
+              el('span', { className: 'mono-label' }, `Score ${v.readiness_score}% · ${v.confirmed_count}✓ / ${v.unclear_count}! / ${v.missing_count}✕`)),
+            el('div', { className: 'muted-copy', style: { fontSize: '12px' } }, v.change_summary || 'Snapshot'))));
+      } catch (err) {
+        listEl.replaceChildren(el('div', { className: 'mono-copy' }, `Failed to load versions: ${err.message}`));
+      }
+    }
+
+    document.getElementById('versions-modal-close').addEventListener('click', () => versionsDialog.close());
+    document.getElementById('diff-compare-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      const fromV = document.getElementById('diff-from-sel').value;
+      const toV = document.getElementById('diff-to-sel').value;
+      const diffBox = document.getElementById('versions-diff-box');
+      if (!proj.backendId || !fromV || !toV) return;
+      try {
+        const diff = await apiFetch(`/api/v1/projects/${proj.backendId}/versions/diff?from_version=${fromV}&to_version=${toV}`);
+        diffBox.textContent = JSON.stringify(diff, null, 2);
+      } catch (err) {
+        diffBox.textContent = `Diff error: ${err.message}`;
+      }
+    });
+
+    const RULE_LABELS = [
+      ['require_zero_p1_blockers', 'Require zero open P1 blockers'],
+      ['require_deadline_confirmed', 'Require confirmed deadline'],
+      ['require_owner_confirmed', 'Require confirmed content owner'],
+      ['require_budget_confirmed', 'Require confirmed budget'],
+      ['require_acceptance_criteria', 'Require confirmed acceptance criteria'],
+      ['require_zero_unverified_findings', 'Require zero unverified findings'],
+      ['require_all_high_alerts_resolved', 'Require all high/critical alerts resolved']
+    ];
+
+    async function openRulesModal(proj) {
+      const formEl = document.getElementById('rules-form');
+      const histEl = document.getElementById('approvals-history-list');
+      formEl.replaceChildren(el('div', { className: 'mono-copy' }, 'Loading review rules...'));
+      histEl.replaceChildren();
+      rulesDialog.open();
+      try {
+        const [prof, hist] = await Promise.all([
+          apiFetch(`/api/v1/projects/${proj.backendId}/review-profile`),
+          apiFetch(`/api/v1/projects/${proj.backendId}/approvals`)
+        ]);
+        const scoreInp = el('input', { id: 'rule-min-score', type: 'number', min: '0', max: '100', value: String(prof.min_readiness_score ?? 60), style: { width: '90px', padding: '4px 8px' } });
+        formEl.replaceChildren(
+          ...RULE_LABELS.map(([key, label]) =>
+            el('label', { className: 'card-sub', style: { display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' } },
+              el('input', { type: 'checkbox', 'data-rule-key': key, checked: Boolean(prof[key]), style: { width: '16px', height: '16px' } }),
+              el('span', { style: { fontSize: '13px', fontWeight: '600' } }, label))),
+          el('div', { className: 'card-sub row-between' },
+            el('label', { for: 'rule-min-score', style: { fontSize: '13px', fontWeight: '600' } }, 'Minimum readiness score (%)'),
+            scoreInp));
+        histEl.replaceChildren(...(hist.length ? hist.map(ev =>
+          el('div', { className: 'card-sub stack', style: { gap: '3px' } },
+            el('div', { className: 'row-between' },
+              el('span', { className: `stamp ${ev.decision === 'approved' ? 'stamp-conf' : 'stamp-miss'}` }, ev.decision.toUpperCase()),
+              el('span', { className: 'mono-label' }, `v${ev.version_number} · ${ev.readiness_score_at_decision}%`)),
+            el('div', { className: 'muted-copy', style: { fontSize: '12px' } }, `${ev.approver_name} (${ev.approver_role}) — ${ev.notes || 'No notes'}`)))
+          : [el('div', { className: 'mono-copy' }, 'No approval decisions logged yet.')]));
+      } catch (err) {
+        formEl.replaceChildren(el('div', { className: 'mono-copy' }, `Failed to load rules: ${err.message}`));
+      }
+    }
+
+    document.getElementById('rules-modal-close').addEventListener('click', () => rulesDialog.close());
+    document.getElementById('rules-save-btn').addEventListener('click', async () => {
+      const proj = getActiveProject();
+      if (!proj.backendId) return;
+      const body = { min_readiness_score: Number(document.getElementById('rule-min-score')?.value || 60) };
+      document.querySelectorAll('#rules-form input[data-rule-key]').forEach(cb => {
+        body[cb.dataset.ruleKey] = cb.checked;
+      });
+      try {
+        await apiFetch(`/api/v1/projects/${proj.backendId}/review-profile`, { method: 'PUT', body });
+        rulesDialog.close();
+        renderBackendSignoffBar();
+        toast('CUSTOM REVIEW RULES SAVED');
+      } catch (err) { toast(`SAVE ERROR: ${err.message}`); }
+    });
+
+    document.getElementById('api-status-btn').addEventListener('click', () => {
+      document.getElementById('api-base-input').value = apiConfig.baseUrl;
+      document.getElementById('api-key-input').value = apiConfig.apiKey;
+      updateApiStatusUI();
+      apiDialog.open(document.getElementById('api-base-input'));
+    });
+    document.getElementById('api-modal-cancel').addEventListener('click', () => apiDialog.close());
+    document.getElementById('api-modal-save').addEventListener('click', async () => {
+      const nextBase = document.getElementById('api-base-input').value.trim() || DEFAULT_API_BASE;
+      const nextKey = document.getElementById('api-key-input').value.trim();
+      apiConfig.baseUrl = nextBase;
+      apiConfig.apiKey = nextKey;
+      try {
+        localStorage.setItem(API_BASE_KEY, nextBase);
+        if (nextKey) localStorage.setItem(API_KEY_STORAGE, nextKey);
+        else localStorage.removeItem(API_KEY_STORAGE);
+      } catch { /* ignore */ }
+      const ok = await checkBackendHealthAndSync(false);
+      if (ok) apiDialog.close();
+    });
+
+    document.getElementById('confirm-modal-cancel').addEventListener('click', () => confirmDialog.close());
+    document.getElementById('confirm-modal-ok').addEventListener('click', () => { const fn = confirmAction; confirmDialog.close(); fn?.(); });
+    document.getElementById('banner-close-btn').addEventListener('click', () => { document.getElementById('banner-undo-btn').classList.add('is-hidden'); hideBanner(); });
+    document.getElementById('banner-undo-btn').addEventListener('click', () => {
+      if (!closedTabUndo) return;
+      appData.projects.splice(closedTabUndo.idx, 0, closedTabUndo.project);
+      if (!appData.openTabIds.includes(closedTabUndo.project.id)) appData.openTabIds.push(closedTabUndo.project.id);
+      appData.currentProjectId = closedTabUndo.project.id;
+      closedTabUndo = null;
+      document.getElementById('banner-undo-btn').classList.add('is-hidden'); hideBanner();
+      document.getElementById('source-input').value = state.sourceText || '';
+      renderAllSections(); toast('PROJECT TAB RESTORED');
+    });
+
+    /* ------------------------------------------------------------------------
+       3D THREE.JS STUDIO OFFICE (with automatic 2.5D Isometric fallback)
+       ------------------------------------------------------------------------ */
+    function init3DStudioOffice() {
+      const THREE = window.THREE;
+      const canvas = document.getElementById('office-canvas');
+      if (!THREE || !canvas) return null;
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      } catch {
+        return null;
+      }
+
+      const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let isReduced = reducedQuery.matches;
+      reducedQuery.addEventListener('change', e => { isReduced = e.matches; });
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.9;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+
+      const stations = [
+        { id: 0, code: '1. PASTE MESSAGE', sub: 'Click to start →', colorHex: '#FF5533', colorInt: 0xFF5533, staffColor: 0xD9381E, pos: [-6.0, 0, 2.2], cam: [-3.8, 4.4, 8.2], look: [-3.8, 1.0, 2.0] },
+        { id: 1, code: '2. SPOT GAPS', sub: 'Find missing info', colorHex: '#F59E0B', colorInt: 0xF59E0B, staffColor: 0x2563EB, pos: [-1.4, 0, -2.6], cam: [-1.4, 4.4, 3.8], look: [-1.4, 1.0, -2.6] },
+        { id: 2, code: '3. CHECK RISKS', sub: 'Avoid guesswork', colorHex: '#A855F7', colorInt: 0xA855F7, staffColor: 0x7C3AED, pos: [4.8, 0, -2.8], cam: [2.6, 4.4, 3.8], look: [2.6, 1.1, -2.8] },
+        { id: 3, code: '4. PROJECT BRIEF', sub: 'Edit & confirm', colorHex: '#38BDF8', colorInt: 0x38BDF8, staffColor: 0x0F7A4A, pos: [5.0, 0, 2.8], cam: [2.8, 4.4, 8.8], look: [2.8, 1.0, 2.6] },
+        { id: 4, code: '5. SEND & REPLY', sub: 'Ask & update', colorHex: '#22C55E', colorInt: 0x22C55E, staffColor: 0x0EA5E9, pos: [-0.8, 0, 3.0], cam: [-0.8, 4.4, 9.2], look: [-0.8, 1.0, 3.0] }
+      ];
+
+      const camTarget = new THREE.Vector3(0, 0.8, 0.3);
+      const camPos = new THREE.Vector3(0, 12.2, 16.8);
+      const desiredTarget = camTarget.clone();
+      const desiredPos = camPos.clone();
+
+      let isDragging = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      function clampCamera(pos, target) {
+        const offset = pos.clone().sub(target);
+        offset.setLength(Math.max(5.2, Math.min(24, offset.length())));
+        const next = target.clone().add(offset);
+        next.y = Math.max(1.6, Math.min(16, next.y));
+        next.x = Math.max(-14, Math.min(14, next.x));
+        next.z = Math.max(-8, Math.min(20, next.z));
+        return next;
+      }
+
+      canvas.addEventListener('pointerdown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      window.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        const offset = desiredPos.clone().sub(desiredTarget);
+        const radius = offset.length();
+        const theta = Math.atan2(offset.x, offset.z) - dx * 0.006;
+        let phi = Math.acos(Math.max(-1, Math.min(1, offset.y / radius))) - dy * 0.005;
+        phi = Math.max(0.28, Math.min(1.32, phi));
+        const raw = new THREE.Vector3(
+          desiredTarget.x + radius * Math.sin(phi) * Math.sin(theta),
+          desiredTarget.y + radius * Math.cos(phi),
+          desiredTarget.z + radius * Math.sin(phi) * Math.cos(theta)
+        );
+        desiredPos.copy(clampCamera(raw, desiredTarget));
+      });
+      canvas.addEventListener('wheel', e => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const offset = desiredPos.clone().sub(desiredTarget);
+        offset.setLength(Math.max(5.2, Math.min(24, offset.length() + e.deltaY * 0.01)));
+        desiredPos.copy(clampCamera(desiredTarget.clone().add(offset), desiredTarget));
+      }, { passive: false });
+
+      const hemi = new THREE.HemisphereLight(0xFFFFFF, 0x8B877E, 0.85);
+      scene.add(hemi);
+      const sun = new THREE.DirectionalLight(0xFFF6E8, 0.95);
+      sun.position.set(11, 18, 10);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(512, 512);
+      scene.add(sun);
+
+      function makeWoodTex() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#B8926A';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 3) {
+          ctx.fillStyle = y % 6 === 0 ? 'rgba(92, 58, 30, 0.14)' : 'rgba(255, 224, 185, 0.08)';
+          ctx.fillRect(0, y, 256, 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function makeSkylineTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#090D18';
+        ctx.fillRect(0, 0, 128, 256);
+        for (let y = 14; y < 240; y += 16) {
+          for (let x = 10; x < 114; x += 18) {
+            ctx.fillStyle = ((x + y) % 5 === 0) ? '#38BDF8' : ((x * y) % 7 === 0) ? '#FBBF24' : '#1E293B';
+            ctx.fillRect(x, y, 10, 8);
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      const matFloor = new THREE.MeshStandardMaterial({ color: 0x0E1320, roughness: 0.38, metalness: 0.08 });
+      const matWall = new THREE.MeshStandardMaterial({ color: 0x151B2B, roughness: 0.88 });
+      const matWood = new THREE.MeshStandardMaterial({ map: makeWoodTex(), roughness: 0.55, metalness: 0.05 });
+      const matSteel = new THREE.MeshStandardMaterial({ color: 0x262C36, roughness: 0.35, metalness: 0.65 });
+      const matGlass = new THREE.MeshStandardMaterial({ color: 0x99C8E8, transparent: true, opacity: 0.16, roughness: 0.08, metalness: 0.2 });
+      const matChair = new THREE.MeshStandardMaterial({ color: 0x1E2530, roughness: 0.6 });
+      const matPlant = new THREE.MeshStandardMaterial({ color: 0x2E7D4F, roughness: 0.72 });
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(20, 0.3, 13), matFloor);
+      floor.position.y = -0.15;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const grid = new THREE.GridHelper(20, 20, 0x475569, 0x1E293B);
+      grid.position.y = 0.01;
+      scene.add(grid);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(20, 5.2, 0.35), matWall);
+      backWall.position.set(0, 2.6, -6.5);
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 768; signCanvas.height = 160;
+      const sctx = signCanvas.getContext('2d');
+      sctx.fillStyle = '#0B0F1A';
+      sctx.fillRect(0, 0, 768, 160);
+      sctx.strokeStyle = '#FF5533';
+      sctx.lineWidth = 6;
+      sctx.strokeRect(4, 4, 760, 152);
+      sctx.fillStyle = '#FFFFFF';
+      sctx.font = 'bold 54px system-ui, sans-serif';
+      sctx.textAlign = 'center';
+      sctx.fillText('BRIEFREADY // STUDIO', 384, 86);
+      sctx.fillStyle = '#FF5533';
+      sctx.font = 'bold 20px ui-monospace, monospace';
+      sctx.fillText('5-DESK REQUIREMENT WORKFLOW', 384, 128);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.45, 0.14), new THREE.MeshBasicMaterial({ map: signTex }));
+      sign.position.set(0, 3.65, -6.25);
+      scene.add(sign);
+
+      const sideGlassL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 4.4, 13), matGlass);
+      sideGlassL.position.set(-10, 2.2, 0);
+      scene.add(sideGlassL);
+      const sideGlassR = sideGlassL.clone();
+      sideGlassR.position.x = 10;
+      scene.add(sideGlassR);
+      for (let z = -6; z <= 6; z += 4) {
+        const mL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.6, 0.14), matSteel);
+        mL.position.set(-10, 2.3, z);
+        scene.add(mL);
+        const mR = mL.clone();
+        mR.position.x = 10;
+        scene.add(mR);
+      }
+      const skyTex = makeSkylineTex();
+      const towerMat = new THREE.MeshBasicMaterial({ map: skyTex });
+      [[-16, -4, 11], [-15, 3, 14], [16, -3, 13], [15, 4, 9], [-18, -11, 15], [18, -11, 12]].forEach(([tx, tz, th]) => {
+        const tw = new THREE.Mesh(new THREE.BoxGeometry(2.6, th, 2.6), towerMat);
+        tw.position.set(tx, th / 2 - 4, tz);
+        scene.add(tw);
+      });
+
+      const ceilingLightMats = [];
+      [-5, 0, 5].forEach(x => {
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+        ceilingLightMats.push(lMat);
+        const fix = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.25), lMat);
+        fix.position.set(x, 4.85, -1);
+        scene.add(fix);
+      });
+
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.6, 1.0), matSteel);
+      rack.position.set(-8.6, 1.8, -5.4);
+      rack.castShadow = true;
+      scene.add(rack);
+      const leds = [];
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 4; c++) {
+          const lm = new THREE.MeshBasicMaterial({ color: c % 2 === 0 ? 0x22C55E : 0x38BDF8 });
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.05), lm);
+          led.position.set(-8.95 + c * 0.22, 0.9 + r * 0.42, -4.88);
+          scene.add(led);
+          leds.push(led);
+        }
+      }
+
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3B4A62, roughness: 0.9 });
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 1.0), sofaMat);
+      sofaBase.position.set(7.4, 0.225, 5.2);
+      sofaBase.castShadow = true;
+      scene.add(sofaBase);
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.25), sofaMat);
+      sofaBack.position.set(7.4, 0.7, 5.58);
+      scene.add(sofaBack);
+      const lTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.7), matWood);
+      lTable.position.set(7.4, 0.175, 4.1);
+      scene.add(lTable);
+
+      const moteCount = 80;
+      const motePos = new Float32Array(moteCount * 3);
+      for (let i = 0; i < moteCount; i++) {
+        motePos[i * 3] = (Math.random() - 0.5) * 18;
+        motePos[i * 3 + 1] = 0.4 + Math.random() * 4.2;
+        motePos[i * 3 + 2] = (Math.random() - 0.5) * 11;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      const moteMat = new THREE.PointsMaterial({ color: 0xFF5533, size: 0.08, transparent: true, opacity: 0.5 });
+      const motes = new THREE.Points(moteGeo, moteMat);
+      scene.add(motes);
+
+      const activeRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.75, 1.92, 32),
+        new THREE.MeshBasicMaterial({ color: 0xFF5533, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      activeRing.rotation.x = -Math.PI / 2;
+      activeRing.position.y = 0.04;
+      scene.add(activeRing);
+
+      const deskHits = [];
+      const padMats = [];
+      const beacons = [];
+      const signboards = [];
+      const deskLamps = [];
+      const staffHeads = [];
+
+      function makeScreenTex(title, colorHex) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(0, 0, 256, 18);
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = 'bold 18px ui-monospace, monospace';
+        ctx.fillText(title, 12, 52);
+        ctx.fillStyle = '#64748B';
+        ctx.fillRect(12, 68, 170, 10);
+        ctx.fillRect(12, 86, 120, 10);
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(12, 104, 80, 10);
+        return new THREE.CanvasTexture(c);
+      }
+
+      stations.forEach((st, idx) => {
+        const g = new THREE.Group();
+        g.position.set(st.pos[0], 0, st.pos[2]);
+        scene.add(g);
+
+        const pMat = new THREE.MeshBasicMaterial({ color: st.colorInt, transparent: true, opacity: 0.16 });
+        padMats.push(pMat);
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.03, 2.3), pMat);
+        pad.position.y = 0.015;
+        g.add(pad);
+
+        const top = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 1.2), matWood);
+        top.position.y = 0.85;
+        top.castShadow = true; top.receiveShadow = true;
+        g.add(top);
+
+        [[-1.1, -0.45], [1.1, -0.45], [-1.1, 0.45], [1.1, 0.45]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), matSteel);
+          leg.position.set(lx, 0.425, lz);
+          g.add(leg);
+        });
+
+        const sTex = makeScreenTex(st.code, st.colorHex);
+        const scrMat = new THREE.MeshBasicMaterial({ map: sTex });
+        [-0.46, 0.46].forEach((sx, mi) => {
+          const mon = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.52, 0.05), scrMat);
+          mon.position.set(sx, 1.25, -0.25);
+          mon.rotation.y = mi === 0 ? 0.12 : -0.12;
+          g.add(mon);
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.08), matSteel);
+          stand.position.set(sx, 0.98, -0.27);
+          g.add(stand);
+        });
+
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.03, 0.18), matSteel);
+        kb.position.set(0, 0.91, 0.18);
+        g.add(kb);
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.3 }));
+        mug.position.set(-0.85, 0.955, 0.22);
+        g.add(mug);
+
+        const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.04, 12), matSteel);
+        lampBase.position.set(0.92, 0.92, -0.1);
+        g.add(lampBase);
+        const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.52, 0.04), matSteel);
+        lampArm.position.set(0.92, 1.18, -0.1);
+        g.add(lampArm);
+        const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 12), new THREE.MeshBasicMaterial({ color: 0xFFD29D }));
+        lampShade.position.set(0.86, 1.44, -0.04);
+        lampShade.rotation.z = 0.45;
+        g.add(lampShade);
+        const lamp = new THREE.PointLight(0xFFD29D, 0.0, 5.5);
+        lamp.position.set(0.82, 1.38, 0.02);
+        g.add(lamp);
+        deskLamps.push(lamp);
+
+        // Mousepad, mouse & notebook
+        const mpad = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.015, 0.24), matChair);
+        mpad.position.set(0.45, 0.905, 0.18);
+        g.add(mpad);
+        const mouseObj = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), matSteel);
+        mouseObj.scale.set(0.8, 0.55, 1.25);
+        mouseObj.position.set(0.45, 0.925, 0.18);
+        g.add(mouseObj);
+        const note = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.3), new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.8 }));
+        note.position.set(-0.55, 0.91, 0.16);
+        note.rotation.y = 0.18;
+        g.add(note);
+
+        // Ergonomic 5-star office chair
+        for (let sp = 0; sp < 5; sp++) {
+          const ang = (sp * Math.PI * 2) / 5;
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.34), matSteel);
+          spoke.position.set(Math.sin(ang) * 0.14, 0.04, 0.72 + Math.cos(ang) * 0.14);
+          spoke.rotation.y = ang;
+          g.add(spoke);
+        }
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), matSteel);
+        cyl.position.set(0, 0.25, 0.72);
+        g.add(cyl);
+        const chair = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.52), matChair);
+        chair.position.set(0, 0.48, 0.72);
+        g.add(chair);
+        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.07), matChair);
+        cBack.position.set(0, 0.82, 0.95);
+        g.add(cBack);
+
+        // Realistic stylized staff figure (rounded torso, shoulders, spherical head, hair, headphones)
+        const staffMat = new THREE.MeshStandardMaterial({ color: st.staffColor, roughness: 0.6 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.54, 14), staffMat);
+        torso.position.set(0, 0.84, 0.65);
+        torso.castShadow = true;
+        g.add(torso);
+        [-0.24, 0.24].forEach(ax => {
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.36, 10), staffMat);
+          arm.position.set(ax, 0.9, 0.5);
+          arm.rotation.x = -0.7;
+          g.add(arm);
+        });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), new THREE.MeshStandardMaterial({ color: 0xE6C2A5, roughness: 0.55 }));
+        head.position.set(0, 1.32, 0.62);
+        head.castShadow = true;
+        g.add(head);
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1E1B18, roughness: 0.8 }));
+        hair.position.set(0, 1.34, 0.63);
+        g.add(hair);
+        if (idx % 2 === 1) {
+          const hp = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 16, Math.PI), matSteel);
+          hp.position.set(0, 1.32, 0.62);
+          hp.rotation.z = 0;
+          g.add(hp);
+        }
+        staffHeads.push(head);
+
+        const bMat = new THREE.MeshBasicMaterial({ color: 0x94A3B8 });
+        const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), bMat);
+        beacon.position.set(0, 2.35, 0);
+        g.add(beacon);
+        beacons.push({ mesh: beacon, mat: bMat });
+
+        const sbCanvas = document.createElement('canvas');
+        sbCanvas.width = 512; sbCanvas.height = 144;
+        const sbTex = new THREE.CanvasTexture(sbCanvas);
+        const sbSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sbTex, transparent: true, depthTest: true }));
+        sbSprite.position.set(0, 3.05, 0);
+        sbSprite.scale.set(2.8, 0.78, 1);
+        g.add(sbSprite);
+        signboards.push({ canvas: sbCanvas, tex: sbTex, idx });
+
+        const hitBox = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.6, 2.0), new THREE.MeshBasicMaterial({ visible: false }));
+        hitBox.position.set(0, 1.3, 0);
+        hitBox.userData = { station: idx };
+        g.add(hitBox);
+        deskHits.push(hitBox);
+      });
+
+      [[-8.6, 4.8], [8.6, -4.8], [8.6, 4.8], [-3.8, -5.2]].forEach(([px, pz]) => {
+        const pot = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), matSteel);
+        pot.position.set(px, 0.325, pz);
+        pot.castShadow = true;
+        scene.add(pot);
+        const leaf1 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.95, 5), matPlant);
+        leaf1.position.set(px, 1.05, pz);
+        leaf1.castShadow = true;
+        scene.add(leaf1);
+        const leaf2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), matPlant);
+        leaf2.position.set(px + 0.12, 1.35, pz - 0.08);
+        leaf2.rotation.set(0.4, 0.6, 0.3);
+        scene.add(leaf2);
+      });
+
+      const cableCurve = new THREE.CatmullRomCurve3(stations.map(s => new THREE.Vector3(s.pos[0], 0.04, s.pos[2])));
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 64, 0.055, 6, false), new THREE.MeshBasicMaterial({ color: 0xFF5533, transparent: true, opacity: 0.55 })));
+
+      const packets = [];
+      const packetGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+
+      function spawnPackets(colorHex = '#F59E0B', count = 4) {
+        if (isReduced || !officeVisible) return;
+        const cInt = typeof colorHex === 'string' ? parseInt(colorHex.replace('#', ''), 16) : colorHex;
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: cInt });
+          const pm = new THREE.Mesh(packetGeo, mat);
+          scene.add(pm);
+          packets.push({ mesh: pm, mat, t: -i * 0.14, speed: 0.34 });
+        }
+      }
+
+      function updateVisuals() {
+        const nextIdx = getNextStepIdx();
+        beacons.forEach((b, i) => {
+          if (state.cleared[i]) { b.mat.color.setHex(0x22C55E); padMats[i].color.setHex(0x22C55E); }
+          else if (i === nextIdx) { b.mat.color.setHex(0xF59E0B); padMats[i].color.setHex(0xFF5533); }
+          else { b.mat.color.setHex(0x94A3B8); padMats[i].color.setHex(0x64748B); }
+        });
+        signboards.forEach(({ canvas: c, tex, idx }) => {
+          const ctx = c.getContext('2d');
+          const isDone = state.cleared[idx];
+          const isSel = appData.activeDesk === idx;
+          ctx.clearRect(0, 0, c.width, c.height);
+          ctx.fillStyle = isSel ? '#FF5533' : '#162032';
+          ctx.fillRect(4, 4, c.width - 8, c.height - 8);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = isDone ? '#22C55E' : isSel ? '#FFFFFF' : '#64748B';
+          ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 28px system-ui, sans-serif';
+          ctx.fillText(stations[idx].code, 22, 56);
+          ctx.fillStyle = isDone ? '#4ADE80' : '#FBBF24';
+          ctx.font = 'bold 22px ui-monospace, monospace';
+          ctx.fillText(isDone ? 'DONE ✓' : (idx === nextIdx ? stations[idx].sub : 'Click to open'), 22, 104);
+          tex.needsUpdate = true;
+        });
+      }
+
+      function applyTheme(isDark) {
+        scene.background = new THREE.Color(isDark ? 0x070A12 : 0xECEAE2);
+        scene.fog = new THREE.Fog(isDark ? 0x070A12 : 0xECEAE2, 22, 46);
+        hemi.intensity = isDark ? 0.34 : 0.72;
+        sun.intensity = isDark ? 0.38 : 0.76;
+        matFloor.color.setHex(isDark ? 0x0E1320 : 0xECEAE2);
+        matWall.color.setHex(isDark ? 0x151B2B : 0xDCD9D0);
+        deskLamps.forEach(l => { l.intensity = isDark ? 1.55 : 0.0; });
+        ceilingLightMats.forEach(m => m.color.setHex(isDark ? 0x6F87AD : 0xEAE7DF));
+        moteMat.opacity = isDark ? 0.55 : 0.22;
+      }
+      applyTheme(document.documentElement.classList.contains('dark'));
+
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let hoveredIdx = -1;
+      let downX = 0; let downY = 0; let lastRayAt = 0;
+
+      const tooltip = document.getElementById('desk-tooltip');
+      canvas.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+      canvas.addEventListener('pointermove', e => {
+        const now = performance.now();
+        if (now - lastRayAt < 32) return;
+        lastRayAt = now;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(deskHits);
+        if (hits.length) {
+          hoveredIdx = hits[0].object.userData.station;
+          canvas.style.cursor = 'pointer';
+          if (tooltip) {
+            tooltip.style.display = 'block';
+            tooltip.style.left = `${e.clientX + 14}px`;
+            tooltip.style.top = `${e.clientY + 14}px`;
+            tooltip.textContent = `${stations[hoveredIdx].code} — ${DESK_META[hoveredIdx].title}`;
+          }
+        } else {
+          hoveredIdx = -1;
+          canvas.style.cursor = isDragging ? 'grabbing' : 'grab';
+          if (tooltip) tooltip.style.display = 'none';
+        }
+      });
+      canvas.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && hoveredIdx >= 0) {
+          selectDesk(hoveredIdx);
+        }
+      });
+
+      let officeVisible = window.innerWidth > 768;
+      let rafId = null;
+      let lastTime = performance.now();
+      let elapsed = 0;
+
+      function resize3D() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        officeVisible = window.innerWidth > 768;
+        if (officeVisible && !document.hidden && !rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(animate);
+        }
+      }
+      window.addEventListener('resize', resize3D);
+      resize3D();
+
+      function animate(now) {
+        if (document.hidden || !officeVisible) { rafId = null; return; }
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        elapsed += dt;
+
+        const alpha = 1 - Math.exp(-6.0 * dt);
+        camPos.lerp(desiredPos, alpha);
+        camTarget.lerp(desiredTarget, alpha);
+        camera.position.copy(camPos);
+        camera.lookAt(camTarget);
+
+        const nextIdx = getNextStepIdx();
+        if (nextIdx < 5) {
+          activeRing.visible = true;
+          activeRing.position.x = stations[nextIdx].pos[0];
+          activeRing.position.z = stations[nextIdx].pos[2];
+          if (!isReduced) activeRing.rotation.z = elapsed * 0.9;
+        } else {
+          activeRing.visible = false;
+        }
+
+        if (!isReduced) {
+          motes.rotation.y = elapsed * 0.03;
+          staffHeads.forEach((h, i) => { h.position.y = 1.32 + Math.sin(elapsed * 2.1 + i) * 0.02; });
+          leds.forEach((led, i) => { led.visible = Math.sin(elapsed * 4.5 + i * 1.7) > -0.2; });
+        }
+        beacons.forEach((b, i) => {
+          if (!isReduced) {
+            b.mesh.rotation.y += 1.5 * dt;
+            b.mesh.position.y = 2.35 + Math.sin(elapsed * 2.5 + i) * 0.1;
+          }
+          padMats[i].opacity = hoveredIdx === i ? 0.42 : (i === appData.activeDesk ? 0.32 : 0.14);
+        });
+
+        for (let i = packets.length - 1; i >= 0; i--) {
+          const p = packets[i];
+          p.t += p.speed * dt;
+          if (p.t >= 0 && p.t <= 1) {
+            p.mesh.visible = true;
+            p.mesh.position.copy(cableCurve.getPointAt(p.t));
+            p.mesh.position.y += 0.14;
+          } else if (p.t < 0) {
+            p.mesh.visible = false;
+          } else {
+            scene.remove(p.mesh);
+            p.mat.dispose();
+            packets.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+
+        // Live 3D-to-2D Tether Line connecting active 3D desk to floating workspace header
+        const tetherLine = document.getElementById('tether-line');
+        const tetherDot = document.getElementById('tether-dot');
+        const drawerHead = document.querySelector('.drawer-head');
+        if (tetherLine && tetherDot && drawerHead && document.body.classList.contains('drawer-open')) {
+          const st = stations[appData.activeDesk] || stations[0];
+          const v = new THREE.Vector3(st.pos[0], 1.5, st.pos[2]).project(camera);
+          const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+          const hr = drawerHead.getBoundingClientRect();
+          const tx = hr.left + hr.width * 0.5;
+          const ty = hr.bottom;
+          tetherLine.setAttribute('x1', String(sx));
+          tetherLine.setAttribute('y1', String(sy));
+          tetherLine.setAttribute('x2', String(tx));
+          tetherLine.setAttribute('y2', String(ty));
+          tetherDot.setAttribute('cx', String(sx));
+          tetherDot.setAttribute('cy', String(sy));
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && officeVisible && !rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(animate);
+        }
+      });
+
+      updateVisuals();
+      if (officeVisible) rafId = requestAnimationFrame(animate);
+
+      return {
+        spawnPackets,
+        updateVisuals,
+        applyTheme,
+        focusDesk(idx) {
+          const st = stations[idx];
+          if (st) {
+            desiredPos.set(st.cam[0], st.cam[1], st.cam[2]);
+            desiredTarget.set(st.look[0], st.look[1], st.look[2]);
+          }
+          updateVisuals();
+        },
+        resetOverview() {
+          desiredPos.set(0, 12.2, 16.8);
+          desiredTarget.set(0, 0.8, 0.3);
+        },
+        setVisible(vis) {
+          officeVisible = vis;
+          if (vis && !rafId) { lastTime = performance.now(); rafId = requestAnimationFrame(animate); }
+        }
+      };
+    }
+
+    officeCanvas = init3DStudioOffice();
+    if (!officeCanvas) {
+      document.getElementById('webgl-fallback')?.classList.add('is-visible');
+    }
+
+    // Hero Section CTAs (replaces auto-opening modal on startup)
+    document.getElementById('hero-start-btn')?.addEventListener('click', () => {
+      selectDesk(0);
+      setTimeout(() => document.getElementById('source-input')?.focus(), 140);
+    });
+    document.getElementById('hero-demo-btn')?.addEventListener('click', () => {
+      appData.currentProjectId = appData.projects[0].id;
+      document.getElementById('source-input').value = state.sourceText;
+      runAnalysis();
+    });
+
+    // Scroll-based Next / Previous Desk Navigation
+    let lastDeskScrollAt = 0;
+    let lastInnerScrollAt = 0;
+    document.getElementById('desk-drawer')?.addEventListener('scroll', () => {
+      lastInnerScrollAt = performance.now();
+    }, { capture: true, passive: true });
+
+    function canScrollInsideTarget(target, deltaY) {
+      let node = target && target.nodeType === 1 ? target : target?.parentElement || null;
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node);
+        const overflowY = style.overflowY;
+        const isScrollable = (overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 2;
+        if (isScrollable) {
+          if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 2) return true;
+          if (deltaY < 0 && node.scrollTop > 2) return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    }
+
+    window.addEventListener('wheel', e => {
+      if (window.innerWidth <= 768) return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (document.querySelector('.modal-overlay.is-open')) return;
+      const now = performance.now();
+      if (canScrollInsideTarget(e.target, e.deltaY)) {
+        lastInnerScrollAt = now;
+        return;
+      }
+      if (Math.abs(e.deltaY) < 24) return;
+      if (now - lastInnerScrollAt < 550) return;
+      if (now - lastDeskScrollAt < 420) return;
+      lastDeskScrollAt = now;
+
+      const isOpen = document.body.classList.contains('drawer-open');
+      if (e.deltaY > 0) {
+        if (!isOpen) selectDesk(0);
+        else if (appData.activeDesk < 4) selectDesk(appData.activeDesk + 1);
+      } else if (isOpen) {
+        if (appData.activeDesk > 0) selectDesk(appData.activeDesk - 1);
+        else {
+          officeCanvas?.resetOverview?.();
+          closeDrawer();
+        }
+      }
+    }, { passive: true });
+
+    updatePersistBtn();
+    document.getElementById('source-input').value = state.sourceText || '';
+    updateRestorePiiBtn();
+    renderAllSections();
+    officeCanvas?.resetOverview?.();
+    updateApiStatusUI();
+    checkBackendHealthAndSync(true);
+  });
+})();

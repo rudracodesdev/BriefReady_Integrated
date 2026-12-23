@@ -1,0 +1,43 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: briefready-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: briefready
+      MYSQL_USER: briefready
+      MYSQL_PASSWORD: briefready_pass
+      MYSQL_ROOT_PASSWORD: root_change_me
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - briefready_mysql_data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot_change_me"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: briefready-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: mysql+pymysql://briefready:briefready_pass@mysql:3306/briefready?charset=utf8mb4
+      AUTO_CREATE_TABLES: "false"
+    ports:
+      - "8000:8000"
+
+volumes:
+  briefready_mysql_data:
