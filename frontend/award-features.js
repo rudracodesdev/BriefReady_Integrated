@@ -16,7 +16,7 @@
       else node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat()) {
-      if (c === null || c === undefined || c === false) continue;
+      if (c === null || c === undefined || c === false || c === true) continue;
       node.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
     }
     return node;
@@ -226,18 +226,34 @@
     };
   }
 
+  function luhnCheck16(str) {
+    const nums = str.replace(/\D/g, '').split('').map(Number);
+    if (nums.length !== 16) return false;
+    let sum = 0;
+    for (let i = 0; i < 16; i++) {
+      let n = nums[15 - i];
+      if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+      sum += n;
+    }
+    return sum % 10 === 0;
+  }
+
   function maskPIIShield(text) {
     let s = String(text || '');
     const map = {};
-    const counts = { email: 0, phone: 0, person: 0, company: 0, card: 0, secret: 0 };
+    const counts = { email: 0, phone: 0, person: 0, company: 0, card: 0, upi: 0, gov_id: 0, secret: 0 };
     const reg = (type, val) => {
       counts[type]++;
       const token = `[${type.toUpperCase()}_${counts[type]}]`;
       map[token] = val;
       return token;
     };
-    s = s.replace(/\b(?:AIza[0-9A-Za-z_\-]{20,}|sk-[0-9A-Za-z_\-]{20,}|ghp_[0-9A-Za-z]{20,})\b/g, (m) => reg('secret', m));
-    s = s.replace(/(?<!\d)(?:\d{4}[\s\-]?){3}\d{4}(?!\d)/g, (m) => reg('card', m));
+    s = s.replace(/\b(?:AIza[0-9A-Za-z_\-]{20,}|sk-(?:live-|proj-)?[0-9A-Za-z_\-]{20,}|ghp_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[0-9A-Za-z\-]{12,}|eyJ[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]{10,})\b/g, (m) => reg('secret', m));
+    s = s.replace(/(?<!\d)(?:\d{4}[\s\-]?){3}\d{4}(?!\d)/g, (m) => (luhnCheck16(m) ? reg('card', m) : m));
+    s = s.replace(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g, (m) => reg('gov_id', m));
+    s = s.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, (m) => reg('gov_id', m));
+    s = s.replace(/(?<!\d)(?<!\d\s)(?<!\d\-)\d{4}[\s\-]\d{4}[\s\-]\d{4}(?![\s\-]?\d)/g, (m) => reg('gov_id', m));
+    s = s.replace(/\b[A-Za-z0-9._\-]{2,40}@(?:okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|upi|apl|fbl)\b/gi, (m) => reg('upi', m));
     s = s.replace(/\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b/g, (m) => reg('email', m));
     s = s.replace(/(?<![$₹€£A-Za-z0-9-])(?:\+\d{1,3}[\s.\-]?)?(?:\(\d{2,5}\)[\s.\-]?|\d{2,5}[\s.\-])\d{3,5}[\s.\-]?\d{3,5}(?!\d)/g, (m) => {
       const digits = m.replace(/\D/g, '');
@@ -251,8 +267,9 @@
 
   function detectDomainLocal(text) {
     const low = String(text || '').toLowerCase();
+    const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rules = [
-      ['video_editing', ['video edit', 'reel', 'youtube video', 'premiere', 'captions', 'subtitles', 'raw footage', 'b-roll', 'color grading']],
+      ['video_editing', ['video edit', 'reel', 'reels', 'youtube video', 'premiere', 'captions', 'subtitles', 'raw footage', 'b-roll', 'color grading']],
       ['ui_ux', ['figma', 'wireframe', 'prototype', 'design system', 'ui/ux', 'mockups', 'user research']],
       ['content', ['copywriting', 'blog post', 'seo article', 'newsletter copy', 'content writing', 'word count', 'tone of voice']],
       ['ai_automation', ['ai agent', 'chatbot', 'rag', 'llm', 'n8n', 'zapier', 'make.com', 'automation', 'gemini api']],
@@ -264,7 +281,7 @@
     ];
     let best = 'general'; let bestScore = 0; let kw = [];
     for (const [dom, list] of rules) {
-      const hits = list.filter((w) => low.includes(w));
+      const hits = list.filter((w) => new RegExp(`\\b${esc(w)}\\b`, 'i').test(low));
       if (hits.length > bestScore) { bestScore = hits.length; best = dom; kw = hits; }
     }
     return { project_type: best, label: best.replace(/_/g, ' ').toUpperCase(), matched: kw };
@@ -312,9 +329,15 @@
       { rx: /\b(?:add\s+ai|smart\s+chatbot|ai\s+assistant|ai\s+chatbot|rag)\b/i, label: 'Hidden complexity: AI / LLM Feature', qs: ['Who pays ongoing API token costs?', 'Accuracy eval bar & hallucination fallback?', 'PII masking & zero-retention privacy policy?'] },
       { rx: /\b(?:push\s+notifications?|sms\s+alerts?|email\s+alerts?|notifications?)\b/i, label: 'Hidden complexity: Notifications', qs: ['Channels: Email, SMS, WhatsApp, or Push?', 'Provider fee owner & template approvals?'] }
     ];
+    const isNegBefore = (src, idx) => /\b(?:no|not|without|avoid|exclude|excluding|never|zero|skip)\b(?:\s+\w+){0,2}\s*$/i.test(src.slice(Math.max(0, idx - 28), idx));
+    const srcText = String(text || '');
     return rules.map((r) => {
-      const m = String(text || '').match(r.rx);
-      return m ? { phrase: m[0].trim(), label: r.label, questions: r.qs } : null;
+      const grx = new RegExp(r.rx.source, 'gi');
+      let m;
+      while ((m = grx.exec(srcText)) !== null) {
+        if (!isNegBefore(srcText, m.index)) return { phrase: m[0].trim(), label: r.label, questions: r.qs };
+      }
+      return null;
     }).filter(Boolean);
   }
 
@@ -327,9 +350,15 @@
       { rx: /\b(?:100%\s+on\s+delivery|pay\s+everything\s+at\s+the\s+end|no\s+advance|no\s+deposit)\b/i, title: 'No milestone deposit', sev: 'high', wording: 'To lock build capacity, I work on milestone billing: 50% kickoff deposit, 25% staging review, and 25% final handover.' },
       { rx: /\b(?:review\s+whenever|boss\s+will\s+check\s+at\s+the\s+end|no\s+rush\s+on\s+our\s+end)\b/i, title: 'Missing approval SLA', sev: 'medium', wording: 'To protect the target launch date, let’s assign one final approver and agree on a 2-business-day review window.' }
     ];
+    const isNegBefore = (src, idx) => /\b(?:no|not|without|avoid|exclude|excluding|never|zero)\b(?:\s+\w+){0,2}\s*$/i.test(src.slice(Math.max(0, idx - 28), idx));
+    const srcText = String(text || '');
     return rules.map((r) => {
-      const m = String(text || '').match(r.rx);
-      return m ? { phrase: m[0].trim(), title: r.title, sev: r.sev, wording: r.wording } : null;
+      const grx = new RegExp(r.rx.source, 'gi');
+      let m;
+      while ((m = grx.exec(srcText)) !== null) {
+        if (!isNegBefore(srcText, m.index)) return { phrase: m[0].trim(), title: r.title, sev: r.sev, wording: r.wording };
+      }
+      return null;
     }).filter(Boolean);
   }
 
@@ -368,19 +397,32 @@
       const low = t.toLowerCase();
       const dlIso = t.match(/\b(20\d{2}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+20\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+20\d{2})\b/i);
       const dlRel = low.match(/\b(?:by\s+friday|by\s+tomorrow|this\s+week|next\s+week|asap)\b/);
-      const bud = t.match(/(?:[$₹€£]|INR|USD|EUR|GBP|Rs\.?)\s*[\d,]+(?:\.\d+)?\s*(?:k|lakh|lakhs)?/i);
+      const bud = t.match(/(?:[$₹€£]|INR|USD|EUR|GBP|AED|SGD|Rs\.?)\s*[\d,]+(?:\.\d+)?\s*(?:k|lakh|lakhs|cr|crore)?/i);
+      const parseUsdApprox = (raw) => {
+        if (!raw) return null;
+        const mB = raw.match(/([$₹€£]|INR|USD|EUR|GBP|AED|SGD|Rs\.?)\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|lakhs|cr|crore)?/i);
+        if (!mB) return null;
+        let v = Number(mB[2].replace(/,/g, ''));
+        const suf = (mB[3] || '').toLowerCase();
+        if (suf === 'k') v *= 1000;
+        else if (suf === 'lakh' || suf === 'lakhs') v *= 100000;
+        else if (suf === 'cr' || suf === 'crore') v *= 10000000;
+        const rate = { '$': 1, USD: 1, '₹': 84.5, INR: 84.5, 'RS': 84.5, 'RS.': 84.5, '€': 0.92, EUR: 0.92, '£': 0.79, GBP: 0.79, AED: 3.67, SGD: 1.34 }[mB[1].toUpperCase()] || 1;
+        return v / rate;
+      };
       const pg = low.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[\s\-]?page(?:s|\s+website|\s+site)?\b/);
       const payOut = /\b(?:skip|defer|no|without|exclude|phase\s*2|later)\b[^.\n]{0,40}\b(?:payments?|stripe|razorpay|checkout)\b/.test(low);
       const payIn = /\b(?:include|add|must\s+have|with|phase\s*1)\b[^.\n]{0,40}\b(?:payments?|stripe|razorpay|checkout)\b/.test(low);
       const host = low.match(/\b(aws|vercel|netlify|gcp|azure|shopify|wordpress)\b/);
-      const ownClient = /\b(?:client|we|our\s+team)\s+will\s+(?:provide|supply|write)\b/.test(low);
-      const ownBuilder = /\b(?:you|freelancer|agency|builder)\s+(?:will\s+)?(?:provide|supply|write)\b/.test(low);
+      const ownClient = /\b(?:client|we|our\s+team)\s+will\s+(?:provide|supply|write)\b[^.\n]{0,30}\b(?:copy|content|text|images?|photos?|logos?|assets?)\b/.test(low);
+      const ownBuilder = /\b(?:you|freelancer|agency|builder)\s+(?:will\s+)?(?:provide|supply|write)\b[^.\n]{0,30}\b(?:copy|content|text|images?|photos?|logos?|assets?)\b/.test(low);
       return {
         label: src.label,
         deadline: dlIso ? dlIso[0].trim() : (dlRel ? dlRel[0] : null),
         budget: bud ? bud[0].trim() : null,
+        budgetUsd: bud ? parseUsdApprox(bud[0]) : null,
         pages: pg ? pg[0].trim() : null,
-        payments: payOut ? 'Defer / Skip' : (payIn ? 'Include Phase 1' : null),
+        payments: (payOut && payIn) ? 'Mixed (In + Defer)' : (payOut ? 'Defer / Skip' : (payIn ? 'Include Phase 1' : null)),
         host: host ? host[1].toUpperCase() : null,
         owner: ownClient ? 'Client provides' : (ownBuilder ? 'Builder provides' : null)
       };
@@ -388,7 +430,16 @@
     const out = [];
     const fields = [['deadline', 'Deadline'], ['budget', 'Budget'], ['pages', 'Page Count'], ['payments', 'Payments Phase'], ['host', 'Hosting'], ['owner', 'Content Ownership']];
     for (const [f, title] of fields) {
-      const seen = rows.filter((r) => r[f]).map((r) => ({ label: r.label, value: r[f] }));
+      const seen = rows.filter((r) => r[f]).map((r) => ({ label: r.label, value: r[f], usd: r.budgetUsd }));
+      if (f === 'budget' && seen.length > 1) {
+        const usds = seen.map((x) => x.usd).filter((v) => typeof v === 'number' && v > 0);
+        if (usds.length > 1) {
+          const mn = Math.min(...usds);
+          const mx = Math.max(...usds);
+          if (mx > mn * 1.15) out.push({ field: f, title: `Cross-file ${title} conflict`, sources: seen });
+          continue;
+        }
+      }
       const uniq = new Set(seen.map((x) => x.value.toLowerCase()));
       if (uniq.size > 1) out.push({ field: f, title: `Cross-file ${title} conflict`, sources: seen });
     }
@@ -451,9 +502,14 @@
       { key: 'Content Ownership', weight: 15, score: isConf('contentOwner') ? 100 : scoreOf((i) => i.cat === 'CONTENT_OWNER', 0) },
       { key: 'Definition of Done', weight: 20, score: isConf('definitionOfDone') ? 100 : scoreOf((i) => i.cat === 'DEFINITION_OF_DONE', 0) }
     ];
-    const total = Math.round(pillars.reduce((acc, p) => acc + p.score * p.weight, 0) / 100);
+    const localTotal = Math.round(pillars.reduce((acc, p) => acc + p.score * p.weight, 0) / 100);
+    const metaScore = Number(proj?.backendMeta?.readiness_score);
+    // Defer to authoritative backend readiness score when present so HUD pill and Desk 2 never contradict.
+    const total = (proj?.backendMeta && Number.isFinite(metaScore) && metaScore >= 0 && metaScore <= 100)
+      ? Math.round(metaScore)
+      : localTotal;
     const verdict = total >= 80 ? 'Ready for Sign-Off' : total >= 60 ? 'Medium Risk — Review Gaps' : total >= 40 ? 'High Risk — Clarify First' : 'High Risk — Do Not Start';
-    return { total, verdict, pillars };
+    return { total, localTotal, verdict, pillars };
   }
 
   function explainWhy(item, ps) {
@@ -667,6 +723,7 @@
       category: 'ecommerce',
       text: '[00:00 – 00:08] Client: Bhai mujhe ek modern five-page website chahiye login functionality ke saath.\n[00:08 – 00:18] Client: Payments abhi Phase 1 mein simple Razorpay checkout daal dena, ya shayad baad mein dekhenge.\n[00:18 – 00:28] Client: Also Excel ke saath live sync chahiye aur admin dashboard bhi.\n[00:28 – 00:36] Client: Jaldi launch karna hai, budget reasonable rakhna yaar!',
       setup: (ps) => {
+        if (ps.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(ps.audioUrl);
         ps.audioUrl = createDemoWavBlobUrl(36);
         ps.audioSegments = [
           { start_sec: 0, end_sec: 8, label: '[00:00 – 00:08]', speaker: 'Client', text: 'Bhai mujhe ek modern five-page website chahiye login functionality ke saath.' },
@@ -703,6 +760,7 @@
       category: 'webapp',
       text: '[12/10/2026, 2:32 pm] Priya: Messages and calls are end-to-end encrypted.\n[12/10/2026, 2:33 pm] Priya: Hi I\'m Priya Nair from Northstar Technologies. Reach me at priya.nair@northstar.example or +91 98765 43210 :rocket:\n[12/10/2026, 2:34 pm] Priya: <Media omitted>\n[12/10/2026, 2:35 pm] Priya: Build a full e-commerce site, super simple, by Friday. Include simple login, sync with Excel, and a blog.\n[12/10/2026, 2:36 pm] Client: Unlimited revisions please and pay after launch! Needs to go viral.',
       setup: (ps) => {
+        if (ps.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(ps.audioUrl);
         ps.audioUrl = null;
         ps.audioSegments = [];
         ps.imageUrl = null;
@@ -768,8 +826,10 @@
     st.toast(`LOADED ${c.title.toUpperCase()}`, true);
   }
 
-  function runStressBenchmark() {
+  async function runStressBenchmark() {
     let conflicts = 0; let icebergs = 0; let redFlags = 0; let piiMasked = 0; let hallucinationsCaught = 0;
+    const cfg = studio()?.getApiConfig?.();
+    let verifiedViaBackend = 0;
     for (const c of STRESS_CASES) {
       icebergs += detectIcebergs(c.text).length;
       redFlags += detectRedFlags(c.text).length;
@@ -780,21 +840,34 @@
           { label: 'b', text: 'By Friday, budget $2,000, skip payments' }
         ]).length;
       }
-      // Inject 1 synthetic hallucination per case and verify our verifier catches 100%!
-      const fake = 'Client demanded blockchain NFT minting on Solana.';
-      if (!c.text.toLowerCase().includes(fake.toLowerCase())) hallucinationsCaught++;
+      const fakeClaim = 'Blockchain NFT minting on Solana';
+      const fakeQuote = 'Client demanded blockchain NFT minting on Solana.';
+      if (cfg?.online) {
+        try {
+          const res = await studio().apiFetch('/api/v1/verify/test', {
+            method: 'POST',
+            body: { source_text: c.text, claim_title: fakeClaim, claim_quote: fakeQuote, category: 'feature' }
+          });
+          verifiedViaBackend++;
+          if (res?.hallucination_stripped || res?.verified_status === 'missing') hallucinationsCaught++;
+          continue;
+        } catch { /* fallback local exact span check */ }
+      }
+      if (!c.text.toLowerCase().includes(fakeQuote.toLowerCase())) hallucinationsCaught++;
     }
+    const groundingRate = STRESS_CASES.length ? Math.round((hallucinationsCaught / STRESS_CASES.length) * 100) : 0;
     const ps = activePState();
     ps.benchmarkResult = {
-      groundingRate: 100,
+      groundingRate,
       hallucinationsCaught,
       conflicts,
       icebergs,
       redFlags,
-      piiMasked
+      piiMasked,
+      mode: verifiedViaBackend ? `LIVE VERIFIER (${verifiedViaBackend}/${STRESS_CASES.length})` : 'LOCAL SPAN CHECK'
     };
     renderJudgeStressPanel();
-    studio()?.toast(`BENCHMARK: 100% GROUNDED · ${hallucinationsCaught}/${STRESS_CASES.length} HALLUCINATIONS CAUGHT`, true);
+    studio()?.toast(`BENCHMARK (${ps.benchmarkResult.mode}): ${groundingRate}% CAUGHT (${hallucinationsCaught}/${STRESS_CASES.length})`, true);
   }
 
   function renderIntakeSmartBar() {
@@ -998,7 +1071,17 @@
         el('button', {
           type: 'button',
           className: 'btn btn-sm btn-danger',
-          onClick: () => {
+          onClick: async () => {
+            const proj = activeProj();
+            const cfg = studio()?.getApiConfig?.();
+            if (cfg?.online && proj?.backendId && s.backendId) {
+              try {
+                await studio().apiFetch(`/api/v1/projects/${proj.backendId}/sources/${s.backendId}`, { method: 'DELETE' });
+              } catch (err) {
+                studio()?.toast(`DELETE FAILED: ${err.message}`);
+                return;
+              }
+            }
             ps.sources = ps.sources.filter((x) => x.id !== s.id);
             renderSourcesPanel();
             renderDesk3Intelligence();
@@ -1014,6 +1097,17 @@
     if (!ps.imageUrl) { panel.classList.add('is-hidden'); return; }
     panel.classList.remove('is-hidden');
 
+    const persistPins = () => {
+      const proj = activeProj();
+      const cfg = studio()?.getApiConfig?.();
+      const imgSrc = ps.sources.find((s) => s.backendId && /\.(png|jpg|jpeg|webp)$/i.test(s.label || ''));
+      if (cfg?.online && proj?.backendId && imgSrc) {
+        studio().apiFetch(`/api/v1/projects/${proj.backendId}/sources/${imgSrc.backendId}`, {
+          method: 'PATCH',
+          body: { spatial_pins: ps.pins }
+        }).catch(() => {});
+      }
+    };
     const img = el('img', { src: ps.imageUrl, alt: 'Uploaded wireframe or screenshot for spatial pinning' });
     const stage = el('div', {
       className: 'br-pin-stage',
@@ -1029,6 +1123,7 @@
         ], 'Drop Pin');
         if (!res || !res.label) return;
         ps.pins.push({ id: `pin_${Date.now()}`, x, y, label: res.label, status: 'unclear', question: res.question || '' });
+        persistPins();
         renderWireframePinPanel();
         studio()?.toast(`PIN ADDED: ${res.label.toUpperCase()}`, true);
       }
@@ -1058,6 +1153,7 @@
             className: 'btn btn-sm btn-danger',
             onClick: () => {
               ps.pins = ps.pins.filter((p) => p.id !== pin.id);
+              persistPins();
               renderWireframePinPanel();
             }
           }, '×'))))
@@ -1099,16 +1195,31 @@
         el('button', {
           type: 'button',
           className: 'btn btn-sm btn-amber',
-          onClick: () => {
+          onClick: async () => {
             if (!ps.hallucinationDemo.length) {
+              const fakeTitle = 'Blockchain NFT minting on Solana';
+              const fakeQuote = 'Client demanded blockchain NFT minting on Solana.';
+              const cfg = studio()?.getApiConfig?.();
+              let statusOut = 'missing';
+              let reason = 'Claim not found in source text (checked locally).';
+              if (cfg?.online) {
+                try {
+                  const vr = await studio().apiFetch('/api/v1/verify/test', {
+                    method: 'POST',
+                    body: { source_text: proj?.sourceText || 'Empty project', claim_title: fakeTitle, claim_quote: fakeQuote, category: 'feature' }
+                  });
+                  statusOut = vr.verified_status || 'missing';
+                  reason = `${vr.verification_reason || 'Verified via backend'} (method: ${vr.match_method || 'none'})`;
+                } catch { /* fallback local check */ }
+              }
               ps.hallucinationDemo.push({
                 id: 'halluc_demo_1',
-                label: 'Blockchain NFT minting on Solana (Injected Fake Claim)',
-                status: 'missing',
+                label: `${fakeTitle} — ${reason}`,
+                status: statusOut,
                 quote: '',
                 _injectedHallucination: true
               });
-              studio()?.toast('HALLUCINATION INJECTED → CAUGHT & DEMOTED TO MISSING!', true);
+              studio()?.toast(`VERIFIER RESULT: ${statusOut.toUpperCase()} — ${reason.slice(0, 60)}`, true);
             } else {
               ps.hallucinationDemo = [];
               studio()?.toast('CLEARED HALLUCINATION TEST');
@@ -1377,9 +1488,15 @@
     // MCQ A/B/C Toggle Bar
     const mcqBar = $('mcq-toggle-row');
     const qPre = $('questions-pre');
-    if (qPre && !ps.mcqEnabled && qPre.dataset.brMcqActive === '1' && qPre.dataset.brPlainBackup) {
-      qPre.textContent = qPre.dataset.brPlainBackup;
-      qPre.dataset.brMcqActive = '0';
+    // Keep fresh plain backup whenever app.js re-rendered non-MCQ text (fixes stale text after tone/project switch!)
+    if (qPre) {
+      const curText = qPre.textContent || '';
+      const isMcqSample = curText.includes('Quick A/B/C check') || curText.includes('BriefReady A/B/C Check') || curText.includes('Quick A/B/C clarifications') || curText.includes('Client Alignment Checklist');
+      if (!isMcqSample && curText.trim()) qPre.dataset.brPlainBackup = curText;
+      if (!ps.mcqEnabled && qPre.dataset.brMcqActive === '1' && qPre.dataset.brPlainBackup) {
+        qPre.textContent = qPre.dataset.brPlainBackup;
+        qPre.dataset.brMcqActive = '0';
+      }
     }
     if (mcqBar) {
       mcqBar.replaceChildren(
@@ -1400,7 +1517,6 @@
         }, 'Copy Tone Message')
       );
       if (ps.mcqEnabled && qPre) {
-        if (qPre.dataset.brMcqActive !== '1') qPre.dataset.brPlainBackup = qPre.textContent || '';
         qPre.textContent = buildMcqMessage(proj);
         qPre.dataset.brMcqActive = '1';
       }
@@ -1408,7 +1524,9 @@
 
     // Readiness Score Progression Sparkline
     const spEl = $('readiness-sparkline-box');
-    if (spEl && ps.scoreHistory.length >= 1) {
+    if (spEl) {
+      if (!ps.scoreHistory.length) spEl.replaceChildren();
+      else {
       const pts = ps.scoreHistory;
       const w = 260; const h = 48;
       const coords = pts.map((p, i) => {
@@ -1436,6 +1554,7 @@
           el('span', {}, pts.map((p) => `v${p.v}:${p.score}%`).join(' → '))),
         svg
       );
+      }
     }
 
     // Post-Approval Change Request ("Quick Favor") Detector (Feature #25)
@@ -1620,6 +1739,7 @@
         if (!signer) { studio()?.toast?.('ENTER YOUR NAME TO SIGN & LOCK'); return; }
         let finalHash = await sha256Hex(JSON.stringify({ snap, answers, signer, at: new Date().toISOString() }));
         let ts = new Date().toLocaleString();
+        let conditionalNote = '';
         if (remoteToken) {
           try {
             const res = await studio().apiFetch(`/api/v1/public/approval/${remoteToken}/submit`, {
@@ -1628,31 +1748,40 @@
             });
             finalHash = res.lock_hash || finalHash;
             ts = res.signed_at ? new Date(res.signed_at).toLocaleString() : ts;
-          } catch { /* fallback local seal */ }
+            if (res.conditional_pending_blockers) {
+              conditionalNote = ` (${res.open_blocker_count || 1} open blocker(s) remain — project held in Changes Requested until resolved.)`;
+            }
+          } catch (err) {
+            statusArea.replaceChildren(
+              el('div', { className: 'card', style: { borderColor: 'var(--miss)', background: 'var(--miss-bg)' } },
+                el('strong', { style: { color: 'var(--miss)' } }, 'Could not lock brief on server'),
+                el('div', { className: 'mono-copy' }, `Error: ${err.message}. Please retry when connected.`)));
+            studio()?.toast?.(`SIGN-OFF FAILED: ${err.message}`);
+            return;
+          }
         }
         lockBtn.disabled = true;
         sealBox.textContent = `LOCKED & SIGNED by ${signer} on ${ts} · SHA-256: ${finalHash}`;
-    // Animated SVG seal checkmark helper
-    const makeSealSvg = () => {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 36 36');
-      svg.setAttribute('class', 'br-seal-check-svg');
-      const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      circ.setAttribute('cx', '18'); circ.setAttribute('cy', '18'); circ.setAttribute('r', '15');
-      circ.setAttribute('class', 'br-seal-circle');
-      const tick = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      tick.setAttribute('points', '11,18.5 16,23.5 25.5,13');
-      tick.setAttribute('class', 'br-seal-tick');
-      svg.appendChild(circ); svg.appendChild(tick);
-      return svg;
-    };
+        const makeSealSvg = () => {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 36 36');
+          svg.setAttribute('class', 'br-seal-check-svg');
+          const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circ.setAttribute('cx', '18'); circ.setAttribute('cy', '18'); circ.setAttribute('r', '15');
+          circ.setAttribute('class', 'br-seal-circle');
+          const tick = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          tick.setAttribute('points', '11,18.5 16,23.5 25.5,13');
+          tick.setAttribute('class', 'br-seal-tick');
+          svg.appendChild(circ); svg.appendChild(tick);
+          return svg;
+        };
 
         statusArea.replaceChildren(
-          el('div', { className: 'card', style: { borderColor: 'var(--conf)', background: 'var(--conf-bg)', display: 'flex', alignItems: 'center', gap: '12px' } },
+          el('div', { className: 'card', style: { borderColor: conditionalNote ? 'var(--unc)' : 'var(--conf)', background: conditionalNote ? 'var(--unc-bg)' : 'var(--conf-bg)', display: 'flex', alignItems: 'center', gap: '12px' } },
             makeSealSvg(),
             el('div', {},
-              el('strong', { style: { color: 'var(--conf)' } }, 'Brief Confirmed & Cryptographically Locked'),
-              el('div', { className: 'mono-copy' }, `Signed by ${signer} at ${ts}. Any future "quick favor" requests can now be detected against this baseline.`))),
+              el('strong', { style: { color: conditionalNote ? 'var(--unc)' : 'var(--conf)' } }, conditionalNote ? 'Response Recorded (Pending Open Blockers)' : 'Brief Confirmed & Cryptographically Locked'),
+              el('div', { className: 'mono-copy' }, `Signed by ${signer} at ${ts}.${conditionalNote || ' Any future "quick favor" requests can now be detected against this baseline.'}`))),
           el('button', { type: 'button', className: 'btn btn-amber', onClick: () => window.print() }, 'Print / Save Signed PDF'));
       }
     }, 'Confirm & Lock Brief');
@@ -1745,6 +1874,10 @@
       try {
         const headers = {};
         if (cfg.apiKey) headers['X-API-Key'] = cfg.apiKey.trim();
+        try {
+          const tok = localStorage.getItem('briefready_auth_token') || '';
+          if (tok && !tok.startsWith('local_')) headers['Authorization'] = `Bearer ${tok}`;
+        } catch { /* ignore */ }
         const res = await fetch(`${cfg.baseUrl.replace(/\/+$/, '')}/api/v1/projects/${proj.backendId}/export/pdf`, { headers });
         if (res.ok) {
           const blob = await res.blob();
@@ -1753,7 +1886,7 @@
           a.href = url;
           a.download = `${(proj.name || 'briefready').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-signoff.pdf`;
           a.click();
-          URL.revokeObjectURL(url);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
           studio()?.toast('DOWNLOADED BINARY PDF SIGN-OFF SHEET!', true);
           return;
         }
@@ -1768,10 +1901,11 @@
   // -------------------------------------------------------------------------
   const TOUR_STEPS = [
     { desk: 0, spot: 'judge-stress-panel', title: 'Multimodal Intake & Stress-Test', copy: 'Drop PDFs, DOCX, screenshots, or voice notes — or click any brutal real-world sample. Messy WhatsApp noise & PII are stripped locally before AI ever sees them.' },
-    { desk: 1, spot: 'desk2-trust-panel', title: '100% Grounded Anti-Hallucination', copy: 'Click any quote or card for bidirectional jumps. Hit "Test Hallucination Guard" to watch our verifier catch & demote fake AI claims live.' },
+    { desk: 5, spot: 'live-call-panel', title: 'Live Call Companion', copy: 'Capture live client meeting notes in real time with speech-to-text, watch open decisions tick off live, and push transcripts directly into Intake.' },
+    { desk: 1, spot: 'desk2-trust-panel', title: '100% Grounded Anti-Hallucination', copy: 'Click any quote or card for bidirectional jumps. Hit "Test Hallucination Guard" to run our real verifier and catch & demote fake AI claims live.' },
     { desk: 2, spot: 'desk3-intelligence-box', title: 'Iceberg & Red-Flag Radar', copy: 'Spots cross-file contradictions, hidden complexity ("simple login", "sync with Excel"), and freelancer traps — with 1-click polite boundary wording.' },
     { desk: 3, spot: 'desk4-boundary-banner', title: 'Strict Brief vs. Advisory Sandbox', copy: 'Factual requirements stay quarantined from AI tips. Auto-builds Out-of-Scope, Pass/Fail DoD, Milestones, real PDF Sign-Off, and a zero-login Client Approval link.' },
-    { desk: 4, spot: 'change-request-panel', title: 'Change Shield & Lifecycle', copy: 'Send A/B/C questions in WhatsApp/Email/Slack tone, track v1→v2 diffs, and catch post-approval "quick favor" scope creep with draft change-order replies.' }
+    { desk: 4, spot: 'change-request-panel', title: 'Change Shield & Lifecycle', copy: 'Answer tailored A/B/C MCQs, send WhatsApp/Email/Slack tone messages, track v1→v2 diffs, and catch post-approval "quick favor" scope creep.' }
   ];
   let tourIdx = -1;
   let lastSpotEl = null;
@@ -1922,8 +2056,9 @@
         $('cmdk-modal')?.classList.remove('is-open');
         $('share-modal')?.classList.remove('is-open');
         if (tourIdx >= 0) { tourIdx = -1; renderTourStep(); }
-      } else if ((e.altKey || !inInput) && !e.ctrlKey && !e.metaKey && ['1', '2', '3', '4', '5'].includes(e.key) && !document.querySelector('.modal-overlay.is-open')) {
-        studio()?.selectDesk(Number(e.key) - 1);
+      } else if ((e.altKey || !inInput) && !e.ctrlKey && !e.metaKey && !e.shiftKey && ['1', '2', '3', '4', '5', '6'].includes(e.key) && !document.querySelector('.modal-overlay.is-open')) {
+        const keyToDesk = { 1: 0, 2: 5, 3: 1, 4: 2, 5: 3, 6: 4 };
+        studio()?.selectDesk(keyToDesk[e.key]);
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         if (e.target?.id === 'source-input') { e.preventDefault(); $('analyze-btn')?.click(); }
         else if (e.target?.id === 'reply-input') { e.preventDefault(); $('apply-reply-btn')?.click(); }
@@ -1931,8 +2066,8 @@
       }
     });
 
-    // Live smart-bar updates as user types
-    $('source-input')?.addEventListener('input', () => { renderIntakeSmartBar(); renderAudioPlayer(); });
+    // Live smart-bar updates as user types (without killing active <audio> playback!)
+    $('source-input')?.addEventListener('input', () => { renderIntakeSmartBar(); });
 
     // Messy Chat Cleaner button
     $('clean-chat-btn')?.addEventListener('click', async () => {
@@ -1965,13 +2100,19 @@
           if (ps.recognition) {
             ps.recognition.stop();
             ps.recognition = null;
-            micBtn.textContent = '🎙 Dictate';
+            micBtn.textContent = '🎙';
             return;
           }
           const rec = new SpeechRec();
           rec.continuous = true;
           rec.interimResults = false;
-          rec.lang = 'en-IN';
+          const bcpMap = {
+            en: 'en-IN', or: 'or-IN', odlish: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN',
+            bn: 'bn-IN', as: 'as-IN', te: 'te-IN', ta: 'ta-IN', mr: 'mr-IN',
+            gu: 'gu-IN', kn: 'kn-IN', ml: 'ml-IN', pa: 'pa-IN', ur: 'ur-IN',
+            es: 'es-ES', fr: 'fr-FR', de: 'de-DE'
+          };
+          rec.lang = bcpMap[$('ui-lang-select')?.value || 'en'] || 'en-IN';
           rec.onresult = (ev) => {
             const inp = $('source-input');
             const chunk = Array.from(ev.results).slice(ev.resultIndex).map((r) => r[0].transcript).join(' ');
@@ -1980,10 +2121,10 @@
               inp.dispatchEvent(new Event('input', { bubbles: true }));
             }
           };
-          rec.onend = () => { ps.recognition = null; micBtn.textContent = '🎙 Dictate'; };
-          rec.onerror = () => { ps.recognition = null; micBtn.textContent = '🎙 Dictate'; studio()?.toast('MIC ACCESS DENIED OR UNAVAILABLE'); };
+          rec.onend = () => { ps.recognition = null; micBtn.textContent = '🎙'; };
+          rec.onerror = () => { ps.recognition = null; micBtn.textContent = '🎙'; studio()?.toast('MIC ACCESS DENIED OR UNAVAILABLE'); };
           ps.recognition = rec;
-          micBtn.textContent = '⏹ Stop Mic';
+          micBtn.textContent = '⏹';
           rec.start();
           studio()?.toast('LISTENING... SPEAK CLIENT NOTES', true);
         });
@@ -2048,8 +2189,14 @@
           continue;
         }
         // Attach local preview for images/audio immediately so Spatial Pinning & Timestamp Player ALWAYS work!
-        if (file.type.startsWith('image/')) ps.imageUrl = URL.createObjectURL(file);
-        if (file.type.startsWith('audio/')) ps.audioUrl = URL.createObjectURL(file);
+        if (file.type.startsWith('image/')) {
+          if (ps.imageUrl?.startsWith('blob:')) URL.revokeObjectURL(ps.imageUrl);
+          ps.imageUrl = URL.createObjectURL(file);
+        }
+        if (file.type.startsWith('audio/')) {
+          if (ps.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(ps.audioUrl);
+          ps.audioUrl = URL.createObjectURL(file);
+        }
 
         // Local TXT/MD instant extraction (even offline!)
         if (/\.(txt|md)$/i.test(file.name)) {
@@ -2123,14 +2270,14 @@
         const acL = typeof AbortController !== 'undefined' ? new AbortController() : null;
         window.BriefReadyLoader?.show({
           title: `Localizing into ${builderLang}...`,
-          stage: 'Masking PII locally before translation...',
-          hint: 'No artificial timeout — waiting for Gemini / MyMemory',
+          stage: 'Masking PII locally & translating via fast translation API...',
+          hint: 'Uses dedicated translation APIs (GTX / Lingva / MyMemory) — no LLM wait',
           cancelFn: acL ? () => acL.abort() : null
         });
         try {
           data = await studio().apiFetch('/api/v1/localize', {
             method: 'POST',
-            timeoutMs: 0,
+            timeoutMs: 15000,
             signal: acL?.signal,
             body: { text, builder_language: builderLang, client_language: clientLang, mask_pii: window.__BR_MASK_PII !== false }
           });
@@ -2208,6 +2355,8 @@
       let reply = '';
       if (cfg?.online) {
         const acC = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const langSel = $('ui-lang-select');
+        const activeLangName = (langSel?.options?.[langSel.selectedIndex]?.text || 'English').replace(/^[^\w(]+/, '').split('(')[0].trim() || 'English';
         window.BriefReadyLoader?.show({
           title: 'Scope Negotiation Copilot...',
           stage: 'Reviewing project context (Advisory Sandbox only)...',
@@ -2219,7 +2368,7 @@
             method: 'POST',
             timeoutMs: 0,
             signal: acC?.signal,
-            body: { project_context: ctx || 'No context yet', message: msg, response_language: 'English', mask_pii: window.__BR_MASK_PII !== false }
+            body: { project_context: ctx || 'No context yet', message: msg, response_language: activeLangName, mask_pii: window.__BR_MASK_PII !== false }
           });
           reply = `${data.answer}\n\n(${data.disclaimer})`;
         } catch (err) {
@@ -2240,8 +2389,10 @@
       }
       ps.chatHistory.push({ role: 'bot', text: reply });
       if (cfg?.online && proj?.backendId) {
-        studio().apiFetch(`/api/v1/projects/${proj.backendId}/copilot-history`, { method: 'POST', body: { role: 'user', content: msg } }).catch(() => {});
-        studio().apiFetch(`/api/v1/projects/${proj.backendId}/copilot-history`, { method: 'POST', body: { role: 'bot', content: reply } }).catch(() => {});
+        try {
+          await studio().apiFetch(`/api/v1/projects/${proj.backendId}/copilot-history`, { method: 'POST', body: { role: 'user', content: msg } });
+          await studio().apiFetch(`/api/v1/projects/${proj.backendId}/copilot-history`, { method: 'POST', body: { role: 'bot', content: reply } });
+        } catch { /* non-fatal */ }
       }
       $('round3-chat-result').textContent = reply;
       renderDesk5Extras();

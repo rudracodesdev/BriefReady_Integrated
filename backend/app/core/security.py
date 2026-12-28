@@ -56,9 +56,12 @@ def verify_api_key(provided: str | None, configured: str) -> bool:
 
 
 def _extract_client_ip(request: Request) -> str:
+    # Prefer the rightmost proxy-appended hop to avoid spoofed leftmost X-Forwarded-For values.
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+        if hops:
+            return hops[-1]
     return request.client.host if request.client else "unknown"
 
 
@@ -77,9 +80,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
         if (
             self.settings.rate_limit_enabled
-            and request.method in {"POST", "PUT", "PATCH", "DELETE"}
             and request.url.path.startswith(self.settings.api_v1_prefix)
-            and "/public/approval/" not in request.url.path
+            and (
+                request.method in {"POST", "PUT", "PATCH", "DELETE"}
+                or "/public/approval/" in request.url.path
+            )
         ):
             client_ip = _extract_client_ip(request)
             allowed, retry_after = self.limiter.check(client_ip)

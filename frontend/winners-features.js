@@ -16,7 +16,7 @@
       else node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat()) {
-      if (c === null || c === undefined || c === false) continue;
+      if (c === null || c === undefined || c === false || c === true) continue;
       node.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
     }
     return node;
@@ -54,6 +54,7 @@
   let callRec = null;
   let callTranscript = '';
   let callConsent = false;
+  let selectedCallLang = 'en-IN';
   let lastReplyCheck = null;
 
   function renderClientSelfCheckReport(proj) {
@@ -128,7 +129,7 @@
       }
     });
     const ab = $('analyze-btn'); if (ab) { ab.textContent = pack.analyze; ab.setAttribute('data-no-translate', '1'); }
-    const cb = $('clear-draft-btn'); if (cb) { cb.textContent = pack.clear; cb.setAttribute('data-no-translate', '1'); }
+    const cb = $('clear-draft-btn'); if (cb) { cb.setAttribute('title', pack.clear); cb.setAttribute('data-tip', pack.clear); cb.setAttribute('aria-label', pack.clear); }
     const tb = $('tour-start-btn'); if (tb) { tb.textContent = pack.tour; tb.setAttribute('data-no-translate', '1'); }
     const jb = $('judge-mode-btn'); if (jb) { jb.textContent = pack.examples; jb.setAttribute('data-no-translate', '1'); }
     const hd = document.querySelector('.hero-desc'); if (hd) { hd.textContent = pack.heroDesc; hd.setAttribute('data-no-translate', '1'); }
@@ -137,7 +138,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 2. Optional 13-Scenario Examples Library (incl. Odia ଓଡ଼ିଆ, Bengali, Tamil!)
+  // 2. Optional 14-Scenario Examples Library
   // -------------------------------------------------------------------------
   const OPTIONAL_EXAMPLES = [
     { id: 'odia_website', label: '🇮🇳 ଓଡ଼ିଆ (Odia): E-Commerce + Ratha Yatra', cat: 'ecommerce', text: 'ନମସ୍କାର! ମୋତେ ଗୋଟିଏ ଭଲ ଅନଲାଇନ୍ ଷ୍ଟୋର୍ ୱେବସାଇଟ୍ ଦରକାର login ଏବଂ Razorpay payment ସହିତ। Ratha Yatra ପୂର୍ବରୁ launch କରିବାକୁ ହେବ! Budget reasonable ରଖିବେ, Email: demo@kalingashop.invalid +91 98765 11223.' },
@@ -241,7 +242,7 @@
   function deconstructLikeX(text) {
     const hits = [];
     const rx = /\b(?:like|similar\s+to|inspired\s+by)\s+([A-Za-z0-9.\-]{2,24})/gi;
-    const stop = new Set(['this', 'that', 'it', 'the', 'a', 'an', 'to', 'you', 'we', 'me', 'my', 'our', 'above', 'before', 'later', 'possible']);
+    const stop = new Set(['this', 'that', 'it', 'the', 'a', 'an', 'to', 'you', 'we', 'me', 'my', 'our', 'above', 'before', 'later', 'possible', 'more', 'fast', 'good', 'great', 'better', 'best', 'new', 'big', 'small', 'simple', 'clean', 'modern', 'easy', 'nice', 'some', 'any', 'very', 'really', 'also']);
     let m;
     while ((m = rx.exec(String(text || ''))) !== null) {
       const ref = m[1].replace(/[.,;:!?]+$/, '');
@@ -526,12 +527,16 @@
     const proj = activeProj();
     if (!bar || !proj) return;
     const rawBud = (proj.brief?.budget?.value || '') + ' ' + (proj.sourceText || '');
-    const m = rawBud.match(/(?:([$₹€£])\s?([\d,]+(?:\.\d+)?)|\b(USD|INR|EUR|GBP|Rs\.?|tanka)\s?([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:tanka|rupees|inr))/i);
+    const m = rawBud.match(/(?:([$₹€£])\s?([\d,]+(?:\.\d+)?)\s*(k|lakh|lakhs|cr|crore)?|\b(USD|INR|EUR|GBP|AED|SGD|Rs\.?|tanka)\s?([\d,]+(?:\.\d+)?)\s*(k|lakh|lakhs|cr|crore)?|([\d,]+(?:\.\d+)?)\s*(k|lakh|lakhs|cr|crore)?\s*(?:tanka|rupees|inr|usd|eur|gbp|aed|sgd))/i);
     if (!m) { bar.classList.add('is-hidden'); return; }
-    const sym = (m[1] || m[3] || 'INR').toUpperCase();
-    const num = Number((m[2] || m[4] || m[5] || '0').replace(/,/g, ''));
+    const sym = (m[1] || m[4] || (m[0].match(/\b(USD|INR|EUR|GBP|AED|SGD|tanka|rupees)\b/i)?.[1]) || 'INR').toUpperCase();
+    let num = Number((m[2] || m[5] || m[7] || '0').replace(/,/g, ''));
+    const mult = (m[3] || m[6] || m[8] || '').toLowerCase();
+    if (mult === 'k') num *= 1000;
+    else if (mult === 'lakh' || mult === 'lakhs') num *= 100000;
+    else if (mult === 'cr' || mult === 'crore') num *= 10000000;
     if (!Number.isFinite(num) || num <= 0) { bar.classList.add('is-hidden'); return; }
-    const cur = { '$': 'USD', '₹': 'INR', '€': 'EUR', '£': 'GBP', 'RS': 'INR', 'RS.': 'INR', 'TANKA': 'INR' }[sym] || (['USD', 'INR', 'EUR', 'GBP'].includes(sym) ? sym : 'INR');
+    const cur = { '$': 'USD', '₹': 'INR', '€': 'EUR', '£': 'GBP', 'RS': 'INR', 'RS.': 'INR', 'TANKA': 'INR', 'RUPEES': 'INR' }[sym] || (['USD', 'INR', 'EUR', 'GBP', 'AED', 'SGD'].includes(sym) ? sym : 'INR');
     const rates = await loadFxRates();
     const usd = num / (rates[cur] || 1);
     const fmt = (c, v) => `${c} ${Math.round(v).toLocaleString()}`;
@@ -614,7 +619,11 @@
     const panel = $('live-call-panel');
     if (!panel) return;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const langSel = el('select', { id: 'call-lang-sel', className: 'br-inline-select' },
+    const langSel = el('select', {
+      id: 'call-lang-sel',
+      className: 'br-inline-select',
+      onChange: (e) => { selectedCallLang = e.target.value; }
+    },
       el('option', { value: 'or-IN' }, 'ଓଡ଼ିଆ (Odia - India)'),
       el('option', { value: 'en-IN' }, 'English (India)'),
       el('option', { value: 'hi-IN' }, 'हिन्दी (Hindi - India)'),
@@ -631,16 +640,20 @@
       el('option', { value: 'es-ES' }, 'Español'),
       el('option', { value: 'fr-FR' }, 'Français'),
       el('option', { value: 'de-DE' }, 'Deutsch'));
+    langSel.value = selectedCallLang;
     const txArea = el('textarea', { id: 'live-call-transcript', rows: '6', placeholder: 'Live call transcript appears here (or type live notes)...' });
     txArea.value = callTranscript;
     txArea.addEventListener('input', () => { callTranscript = txArea.value; });
 
     const dates = resolveDatesLocal(callTranscript);
     const hasRedFlag = /unlimited|free|pay after|quick favor|asap|diwali|holi/i.test(callTranscript);
-    const openDecisions = ['Exact deadline', 'Budget range', 'Content owner', 'Revision cap'].filter((d) => {
-      const k = d.split(' ')[0].toLowerCase();
-      return !callTranscript.toLowerCase().includes(k);
-    });
+    const txLow = callTranscript.toLowerCase();
+    const openDecisions = [
+      ['Exact deadline', /\b(?:deadline|launch\s+by|due\s+on|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/.test(txLow)],
+      ['Budget range', /\b(?:budget|\$|₹|€|£|inr|usd|rupees|lakh)\b/.test(txLow)],
+      ['Content owner', /\b(?:will\s+provide|content\s+owner|supply\s+(?:copy|assets|images)|client\s+writes)\b/.test(txLow)],
+      ['Revision cap', /\b(?:revision|rounds?\s+of\s+edits|changes?\s+included)\b/.test(txLow)]
+    ].filter(([, done]) => !done).map(([label]) => label);
 
     panel.replaceChildren(
       el('div', { className: 'row-between' },
@@ -716,7 +729,7 @@
         const open = tPop.classList.toggle('is-hidden');
         tBtn.setAttribute('aria-expanded', String(!open));
       });
-      tPop.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      tPop.querySelectorAll('button, a').forEach((b) => b.addEventListener('click', () => {
         tPop.classList.add('is-hidden');
         tBtn.setAttribute('aria-expanded', 'false');
       }));
@@ -846,7 +859,7 @@
       bubBtn.className = 'btn btn-sm btn-accent';
       if (rawBtn) rawBtn.className = 'btn btn-sm btn-subtle';
       renderChatBubbles();
-    renderClientSelfCheckReport(proj);
+      renderClientSelfCheckReport(activeProj());
     });
 
     // Desk 2: Search & Category filters
@@ -868,14 +881,7 @@
       renderDesk4SitemapAndClientView();
     });
 
-    // Key '6' jumps straight to Desk 6 (Live Call)
-    document.addEventListener('keydown', (e) => {
-      const tag = (e.target?.tagName || '').toLowerCase();
-      const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
-      if ((e.altKey || !inInput) && !e.ctrlKey && !e.metaKey && e.key === '6' && !document.querySelector('.modal-overlay.is-open')) {
-        studio()?.selectDesk(5);
-      }
-    });
+    // Keyboard shortcut '1'–'6' is handled centrally in award-features.js (workflow order [0,5,1,2,3,4]).
   }
 
   window.addEventListener('briefready:ready', () => {

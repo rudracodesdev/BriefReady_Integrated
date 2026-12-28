@@ -6,7 +6,7 @@ import mimetypes
 from typing import Any, Dict, List
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.deps import require_api_key
@@ -325,73 +325,124 @@ async def _translate_mymemory_free(text: str, src_code: str, dst_code: str) -> s
         return None
 
 
+def _unmask_recursive(obj: Any, redaction_map: Dict[str, str]) -> Any:
+    if isinstance(obj, str):
+        return unmask_text(obj, redaction_map)
+    if isinstance(obj, list):
+        return [_unmask_recursive(item, redaction_map) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _unmask_recursive(v, redaction_map) for k, v in obj.items()}
+    return obj
+
+
+async def _translate_fast_mt(text: str, src_code: str, dst_code: str) -> tuple[str | None, str]:
+    """Dedicated translation API cascade (Google GTX -> Lingva -> MyMemory). Zero LLM latency."""
+    import asyncio
+    from urllib.parse import quote as _quote
+
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return "", "passthrough"
+    if src_code == dst_code:
+        return cleaned, "passthrough"
+
+    # Split long texts cleanly on paragraph/sentence boundaries (eliminates 480-char truncation!)
+    chunks: List[str] = []
+    cur = ""
+    for line in cleaned.splitlines():
+        if len(line) > 2200:
+            for i in range(0, len(line), 2000):
+                if cur:
+                    chunks.append(cur)
+                    cur = ""
+                chunks.append(line[i : i + 2000])
+        elif len(cur) + len(line) + 1 > 2200:
+            if cur:
+                chunks.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        chunks.append(cur)
+
+    used_engines: set[str] = set()
+    async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0 BriefReady/3.0"}, timeout=8.0) as client:
+        async def _tx_chunk(seg: str) -> str | None:
+            # 1. Google Translate GTX (free, fast, full-length POST)
+            try:
+                r = await client.post(
+                    "https://translate.googleapis.com/translate_a/single",
+                    params={"client": "gtx", "sl": src_code or "auto", "tl": dst_code, "dt": "t"},
+                    data={"q": seg},
+                )
+                if r.status_code == 200:
+                    payload = r.json()
+                    tx = "".join(str(p[0]) for p in (payload[0] or []) if isinstance(p, list) and p and p[0] is not None)
+                    if tx.strip():
+                        used_engines.add("gtx")
+                        return tx
+            except Exception:
+                pass
+            # 2. Lingva Translate (free dedicated MT API)
+            try:
+                r2 = await client.get(f"https://lingva.ml/api/v1/{src_code or 'auto'}/{dst_code}/{_quote(seg[:1000], safe='')}")
+                if r2.status_code == 200:
+                    tx2 = str((r2.json() or {}).get("translation") or "").strip()
+                    if tx2:
+                        used_engines.add("lingva")
+                        return tx2
+            except Exception:
+                pass
+            # 3. MyMemory (free dedicated MT API)
+            mm = await _translate_mymemory_free(seg, src_code, dst_code)
+            if mm:
+                used_engines.add("mymemory")
+                return mm
+            return None
+
+        parts = await asyncio.gather(*[_tx_chunk(c) for c in chunks])
+    if any(p is None for p in parts) and not any(p for p in parts):
+        return None, "none"
+    merged = "\n".join(p if p is not None else orig for p, orig in zip(parts, chunks))
+    return merged, "mt:" + "+".join(sorted(used_engines)) if used_engines else "mt:free"
+
+
 @router.post("/localize")
-async def localize_brief(payload: LocalizationRequest, settings: Settings = Depends(get_settings)) -> Dict[str, Any]:
+async def localize_brief(payload: LocalizationRequest) -> Dict[str, Any]:
+    """Fast localization powered strictly by dedicated translation APIs (no LLM latency!)."""
+    import asyncio
+
     pii = mask_pii(payload.text, enabled=payload.mask_pii)
     detected_local = payload.client_language or detect_language_local(payload.text)
     src_code = resolve_lang_code(detected_local)
     dst_code = resolve_lang_code(payload.builder_language)
 
-    if settings.gemini_configured:
-        prompt = (
-            "Detect the source language. Extract requirements faithfully in that language. "
-            f"Translate the structured project brief into {payload.builder_language}. "
-            "Draft polite clarification questions in the client's original language. "
-            "Do NOT change amounts, dates, or redaction tokens like [EMAIL_1]. "
-            "Return JSON with keys: detected_client_language, builder_language, original_requirements (list of strings), "
-            "localized_brief (string), client_clarification_questions (list of strings), translation_notes (string).\n"
-            f"Client language hint: {payload.client_language or 'auto-detect'}.\n"
-            f"SOURCE:\n<<<CLIENT_MESSAGE>>>\n{pii.masked_text}\n<<<END_CLIENT_MESSAGE>>>"
-        )
-        raw, model_used, err = await call_gemini_parts(
-            parts=[{"text": prompt}],
-            system_instruction="You are a multilingual project requirements analyst and translator. Output valid JSON only.",
-            settings=settings,
-            temperature=0.15,
-            json_mode=True,
-        )
-        if raw:
-            try:
-                parsed = json.loads(_strip_json_fences(raw))
-                restored_str = unmask_text(json.dumps(parsed, ensure_ascii=False), pii.redaction_map) or "{}"
-                parsed_restored = json.loads(restored_str)
-                parsed_restored["engine"] = f"gemini:{model_used}"
-                parsed_restored["pii_summary"] = pii.summary()
-                return parsed_restored
-            except Exception:
-                return {
-                    "detected_client_language": detected_local,
-                    "builder_language": payload.builder_language,
-                    "localized_brief": unmask_text(raw, pii.redaction_map),
-                    "warning": "Model response was not strict JSON; review before use.",
-                    "engine": f"gemini:{model_used}",
-                    "pii_summary": pii.summary(),
-                }
+    sample_qs = [
+        "Could you confirm the exact target launch date (YYYY-MM-DD)?",
+        "Who will provide final copy, images, and brand assets?",
+        "What is your target numeric budget range and currency?",
+    ]
 
-    # Free keyless fallback: MyMemory API (PII-masked text ONLY!) supporting Odia (or) & 15+ Indian/global languages
-    mm_translated = await _translate_mymemory_free(pii.masked_text, src_code, dst_code)
-    if mm_translated:
-        restored = unmask_text(mm_translated, pii.redaction_map) or mm_translated
-        sample_qs = [
-            "Could you confirm the exact target launch date (YYYY-MM-DD)?",
-            "Who will provide final copy, images, and brand assets?",
-            "What is your target numeric budget range and currency?",
-        ]
-        # Translate client questions back to detected client language when non-English
-        if src_code != "en":
-            translated_qs: List[str] = []
-            for q in sample_qs:
-                tq = await _translate_mymemory_free(q, "en", src_code)
-                translated_qs.append(tq or q)
-            sample_qs = translated_qs
+    brief_task = _translate_fast_mt(pii.masked_text, src_code, dst_code)
+    qs_tasks = (
+        [_translate_fast_mt(q, "en", src_code) for q in sample_qs]
+        if src_code != "en"
+        else []
+    )
+    (tx_brief, tx_engine), *qs_results = await asyncio.gather(brief_task, *qs_tasks)
+
+    if tx_brief is not None:
+        restored = unmask_text(tx_brief, pii.redaction_map) or tx_brief
+        final_qs = [q_tx[0] or sample_qs[i] for i, q_tx in enumerate(qs_results)] if qs_results else sample_qs
         return {
             "detected_client_language": detected_local,
             "builder_language": payload.builder_language,
             "original_requirements": [line.strip() for line in payload.text.splitlines() if line.strip()][:8],
             "localized_brief": restored,
-            "client_clarification_questions": sample_qs,
-            "translation_notes": "Translated via free keyless MyMemory API after local PII masking (add GEMINI_API_KEY for full context-aware translation).",
-            "engine": "free:mymemory",
+            "client_clarification_questions": final_qs,
+            "translation_notes": f"Translated via dedicated translation API ({tx_engine}) after local PII masking — no slow LLM wait.",
+            "truncated": False,
+            "engine": tx_engine,
             "pii_summary": pii.summary(),
         }
 
@@ -401,16 +452,12 @@ async def localize_brief(payload: LocalizationRequest, settings: Settings = Depe
         "builder_language": payload.builder_language,
         "original_requirements": [line.strip() for line in payload.text.splitlines() if line.strip()][:8],
         "localized_brief": (
-            f"[Offline Preview — configure GEMINI_API_KEY or connect internet for free MyMemory translation into {payload.builder_language}]\n\n"
+            f"[Offline Preview — connect internet for fast free translation into {payload.builder_language}]\n\n"
             f"Detected language: {detected_local}\n"
             f"Source excerpt:\n{payload.text[:1000]}"
         ),
-        "client_clarification_questions": [
-            "Could you confirm the exact target launch date (YYYY-MM-DD)?",
-            "Who will provide final copy, images, and brand assets?",
-            "What is your target numeric budget range and currency?",
-        ],
-        "translation_notes": "Local deterministic language detector active (no external API call made).",
+        "client_clarification_questions": sample_qs,
+        "translation_notes": "Translation APIs unreachable; showing offline excerpt.",
         "engine": "local",
         "pii_summary": pii.summary(),
     }
@@ -425,8 +472,9 @@ class NegotiationRequest(BaseModel):
 
 @router.post("/negotiation/chat")
 async def negotiation_chat(payload: NegotiationRequest, settings: Settings = Depends(get_settings)) -> Dict[str, Any]:
-    pii_ctx = mask_pii(payload.project_context, enabled=payload.mask_pii)
-    pii_msg = mask_pii(payload.message, enabled=payload.mask_pii)
+    # Distinct token prefixes prevent [EMAIL_1] in message from colliding with [EMAIL_1] in context.
+    pii_ctx = mask_pii(payload.project_context, enabled=payload.mask_pii, token_prefix="CTX_")
+    pii_msg = mask_pii(payload.message, enabled=payload.mask_pii, token_prefix="MSG_")
 
     if settings.gemini_configured:
         prompt = (

@@ -1,8 +1,17 @@
 {
   "version": 2,
   "outputDirectory": ".",
-  "cleanUrls": false,
+  "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/studio.html", "destination": "/office", "permanent": true },
+    { "source": "/studio", "destination": "/office", "permanent": true },
+    { "source": "/office.html", "destination": "/office", "permanent": true }
+  ],
+  "rewrites": [
+    { "source": "/office", "destination": "/office/index.html" },
+    { "source": "/office/", "destination": "/office/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

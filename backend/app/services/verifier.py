@@ -121,9 +121,9 @@ def _find_fuzzy_span(source_text: str, quote: str, threshold: float = 0.82) -> T
     if len(q_words) < 3:
         return False, None, None, None, 0.0
 
-    # Tokenize source keeping character positions.
-    src_tokens = [(m.group(0).lower(), m.start(), m.end()) for m in re.finditer(r"[a-zA-Z0-9]+", source_text)]
-    if len(src_tokens) < 3:
+    # Tokenize source keeping character positions (cap to prevent O(N*W) CPU stalls on giant inputs).
+    src_tokens = [(m.group(0).lower(), m.start(), m.end()) for m in re.finditer(r"[a-zA-Z0-9]+", source_text[:12000])]
+    if len(src_tokens) < 3 or len(src_tokens) > 1800:
         return False, None, None, None, 0.0
     q_set = set(q_words)
     win_len = len(q_words)
@@ -192,8 +192,13 @@ def check_quote_support(
         return True, "Quote contains matching domain terms supporting the finding."
 
     anchors = _CATEGORY_SUPPORT_ANCHORS.get(category, ())
-    if anchors and any(anchor in quote_low for anchor in anchors):
-        return True, f"Quote contains verified {category} indicator wording."
+    if anchors:
+        for anchor in anchors:
+            if anchor.isalpha():
+                if re.search(rf"\b{re.escape(anchor)}\b", quote_low):
+                    return True, f"Quote contains verified {category} indicator wording."
+            elif anchor in quote_low:
+                return True, f"Quote contains verified {category} indicator wording."
 
     # Numeric word equivalence (e.g. 'five' <-> '5')
     if ("five" in quote_low and "5" in title) or ("5" in quote_low and "five" in title.lower()):

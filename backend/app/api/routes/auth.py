@@ -164,6 +164,9 @@ def api_update_role(
     user = resolve_user_from_token(db, extract_bearer_token(authorization))
     if user is None:
         raise BriefReadyError("Sign in required to update account role.", status_code=401, code="unauthorized")
+    if user.is_demo:
+        # Shared demo accounts keep their fixed role so one visitor cannot flip the other's demo profile.
+        return {"user": serialize_user(user), "demo_role_locked": True}
     user.role = payload.role
     db.commit()
     db.refresh(user)

@@ -7,7 +7,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Header
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import UserAccount, UserSession
@@ -102,10 +103,23 @@ def ensure_demo_users(db: Session) -> dict[str, UserAccount]:
             changed = True
         result[spec["role"]] = existing
     if changed:
-        db.commit()
-        for user in result.values():
-            db.refresh(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+        for spec in DEMO_ACCOUNTS:
+            rec = db.scalars(select(UserAccount).where(UserAccount.email == spec["email"].lower())).first()
+            if rec is not None:
+                result[spec["role"]] = rec
     return result
+
+
+def prune_expired_sessions(db: Session) -> None:
+    try:
+        db.execute(delete(UserSession).where(UserSession.expires_at < _utcnow()))
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 def create_session(db: Session, user: UserAccount) -> tuple[str, datetime]:

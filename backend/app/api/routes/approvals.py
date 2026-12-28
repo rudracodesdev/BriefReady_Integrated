@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_api_key
+from app.api.deps import get_db, require_api_key, require_project_access
 from app.core.enums import ApprovalDecision, DraftStatus, ReviewProfilePreset
 from app.core.exceptions import ApprovalBlockedError
 from app.db.models import ApprovalEvent
@@ -20,16 +20,29 @@ from app.schemas.api import (
 from app.services.approval_service import PROFILE_PRESETS, evaluate_approval_blockers
 from app.services.pipeline import ensure_review_profile, get_project_or_404
 
-router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Review Profile & Approvals"], dependencies=[Depends(require_api_key)])
+router = APIRouter(
+    prefix="/api/v1/projects/{project_id}",
+    tags=["Review Profile & Approvals"],
+    dependencies=[Depends(require_api_key), Depends(require_project_access)],
+)
 
 
 @router.get("/review-profile", response_model=ReviewProfileOut, summary="Get project-specific review profile rules")
 def get_review_profile(project_id: str, db: Session = Depends(get_db)) -> ReviewProfileOut:
     project = get_project_or_404(db, project_id)
-    profile = ensure_review_profile(db, project)
-    db.commit()
-    db.refresh(profile)
-    return ReviewProfileOut.model_validate(profile)
+    if project.review_profile is not None:
+        return ReviewProfileOut.model_validate(project.review_profile)
+    # Return default profile without mutating DB on GET.
+    from app.services.approval_service import PROFILE_PRESETS
+
+    defaults = PROFILE_PRESETS["freelancer_standard"]
+    return ReviewProfileOut(
+        id="default",
+        project_id=project.id,
+        profile_name="freelancer_standard",
+        updated_at=project.updated_at,
+        **defaults,
+    )
 
 
 @router.put("/review-profile", response_model=ReviewProfileOut, summary="Configure project review profile preset or custom thresholds")

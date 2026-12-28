@@ -35,7 +35,34 @@ _COMPANY_INTRO_RE = re.compile(
 )
 
 _CARD_RE = re.compile(r"(?<!\d)(?:\d{4}[\s\-]?){3}\d{4}(?!\d)")
-_SECRET_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_\-]{20,}|sk-[0-9A-Za-z_\-]{20,}|ghp_[0-9A-Za-z]{20,})\b")
+_SECRET_RE = re.compile(
+    r"\b(?:"
+    r"AIza[0-9A-Za-z_\-]{20,}"
+    r"|sk-(?:live-|proj-)?[0-9A-Za-z_\-]{20,}"
+    r"|ghp_[0-9A-Za-z]{20,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|xox[baprs]-[0-9A-Za-z\-]{12,}"
+    r"|eyJ[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]{10,}"
+    r")\b"
+)
+_UPI_RE = re.compile(r"\b[A-Za-z0-9._\-]{2,40}@(?:okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|upi|apl|fbl)\b", re.IGNORECASE)
+_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_AADHAAR_RE = re.compile(r"(?<!\d)(?<!\d\s)(?<!\d\-)\d{4}[\s\-]\d{4}[\s\-]\d{4}(?![\s\-]?\d)")
+_GSTIN_RE = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
+
+
+def _luhn_valid(digits: str) -> bool:
+    nums = [int(ch) for ch in digits if ch.isdigit()]
+    if len(nums) != 16:
+        return False
+    total = 0
+    for i, n in enumerate(reversed(nums)):
+        if i % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
 
 _COMPANY_STOPWORDS = {
     "build", "need", "modern", "website", "phase", "phase 1", "phase 2", "march", "april", "may",
@@ -90,15 +117,19 @@ def mask_pii(
     *,
     enabled: bool = True,
     known_names: Optional[Sequence[str]] = None,
+    token_prefix: str = "",
 ) -> PIIMaskResult:
-    """Mask emails, phone numbers, and client person names before external AI calls."""
+    """Mask emails, phones, names, companies, UPI/PAN/Aadhaar/GSTIN, cards (Luhn), and API secrets."""
     if not enabled:
         return PIIMaskResult(masked_text=text, redaction_map={}, counts={}, enabled=False)
 
     masked = text
     redaction_map: Dict[str, str] = {}
     value_to_token: Dict[str, str] = {}
-    counts: Dict[str, int] = {"email": 0, "phone": 0, "person": 0, "company": 0, "secret": 0, "card": 0}
+    counts: Dict[str, int] = {
+        "email": 0, "phone": 0, "person": 0, "company": 0,
+        "secret": 0, "card": 0, "upi": 0, "gov_id": 0,
+    }
 
     def _register(entity_type: str, raw_val: str) -> str:
         norm_key = f"{entity_type}:{raw_val.lower()}"
@@ -106,14 +137,21 @@ def mask_pii(
             return value_to_token[norm_key]
         counts[entity_type] += 1
         prefix = entity_type.upper()
-        placeholder = f"[{prefix}_{counts[entity_type]}]"
+        placeholder = f"[{token_prefix}{prefix}_{counts[entity_type]}]"
         value_to_token[norm_key] = placeholder
         redaction_map[placeholder] = raw_val
         return placeholder
 
-    # 0. API secrets & payment cards first
+    # 0. API secrets, JWTs, Luhn-valid payment cards, Indian gov IDs & UPI handles first
     masked = _SECRET_RE.sub(lambda m: _register("secret", m.group(0)), masked)
-    masked = _CARD_RE.sub(lambda m: _register("card", m.group(0)), masked)
+    masked = _CARD_RE.sub(
+        lambda m: _register("card", m.group(0)) if _luhn_valid(m.group(0)) else m.group(0),
+        masked,
+    )
+    masked = _GSTIN_RE.sub(lambda m: _register("gov_id", m.group(0)), masked)
+    masked = _PAN_RE.sub(lambda m: _register("gov_id", m.group(0)), masked)
+    masked = _AADHAAR_RE.sub(lambda m: _register("gov_id", m.group(0)), masked)
+    masked = _UPI_RE.sub(lambda m: _register("upi", m.group(0)), masked)
 
     # 1. Emails first so phone regex never consumes digits inside emails.
     masked = _EMAIL_RE.sub(lambda m: _register("email", m.group(0)), masked)

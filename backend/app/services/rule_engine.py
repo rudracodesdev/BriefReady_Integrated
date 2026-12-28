@@ -518,7 +518,11 @@ def extract_findings_deterministic(text: str) -> List[CandidateFinding]:
         text,
         re.IGNORECASE,
     )
-    if owner_match:
+    if owner_match and re.search(
+        r"\b(?:copy|content|text|images?|photos?|assets?|logos?|brand(?:ing)?|media|articles?|videos?|designs?|mockups?|scripts?|data)\b",
+        owner_match.group(2),
+        re.IGNORECASE,
+    ):
         owner_actor = owner_match.group(1).strip().title()
         quote = owner_match.group(0).strip(" .")
         _put(
@@ -602,7 +606,7 @@ def extract_findings_deterministic(text: str) -> List[CandidateFinding]:
         )
 
     host_match = re.search(
-        r"\b(?:hosted\s+on|deploy(?:ed)?\s+(?:on|to)|hosting\s+on)\s+([A-Za-z0-9][A-Za-z0-9\s.\-]{1,40})",
+        r"\b(?:hosted\s+on|deploy(?:ed)?\s+(?:on|to)|hosting\s+on)\s+([A-Za-z0-9.\-]+(?:\s+(?:Cloud|Pages|App\s+Service|Server|VPS))?)",
         text,
         re.IGNORECASE,
     )
@@ -651,16 +655,38 @@ def merge_ai_and_rule_findings(
     ai_findings: List[CandidateFinding],
     rule_findings: List[CandidateFinding],
 ) -> List[CandidateFinding]:
-    """Hybrid merge: keep validated AI findings and fill deterministic catches without duplicates."""
+    """Hybrid merge: keep validated AI findings and deduplicate semantically overlapping rule catches."""
     merged: Dict[str, CandidateFinding] = {}
     for item in ai_findings:
         merged[item.canonical_key] = item
+
+    def _quote_overlap(a: Optional[str], b: Optional[str]) -> bool:
+        qa = (a or "").strip().lower()
+        qb = (b or "").strip().lower()
+        if not qa or not qb:
+            return False
+        if qa == qb or qa in qb or qb in qa:
+            return True
+        ta = {w for w in re.findall(r"[a-z0-9]{3,}", qa)}
+        tb = {w for w in re.findall(r"[a-z0-9]{3,}", qb)}
+        return bool(ta and tb and len(ta & tb) / min(len(ta), len(tb)) >= 0.6)
+
     for item in rule_findings:
         existing = merged.get(item.canonical_key)
         if existing is None:
+            # Semantic dedup: match same category + overlapping quote or shared vague term (kills duplicate 'quickly'/'modern').
+            for cand in merged.values():
+                if cand.category != item.category:
+                    continue
+                shared_vague = bool(set(v.lower() for v in cand.vague_terms) & set(v.lower() for v in item.vague_terms))
+                same_quote = _quote_overlap(cand.evidence_quote, item.evidence_quote)
+                both_deadline_gap = item.category == FindingCategory.DEADLINE.value and cand.status != RequirementStatus.CONFIRMED.value and item.status != RequirementStatus.CONFIRMED.value
+                if shared_vague or same_quote or both_deadline_gap:
+                    existing = cand
+                    break
+        if existing is None:
             merged[item.canonical_key] = item
         else:
-            # Enrich parsed structured fields & vague tags deterministically.
             if existing.parsed_deadline is None and item.parsed_deadline is not None:
                 existing.parsed_deadline = item.parsed_deadline
             if existing.parsed_budget_amount is None and item.parsed_budget_amount is not None:

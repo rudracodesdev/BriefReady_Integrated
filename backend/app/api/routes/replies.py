@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_api_key
+from app.api.deps import get_db, require_api_key, require_project_access
 from app.api.routes.projects import serialize_project_detail
 from app.core.config import Settings, get_settings
 from app.core.exceptions import NotFoundError, PayloadTooLargeError
@@ -15,7 +15,11 @@ from app.schemas.api import BriefVersionOut, ClientReplyRequest, ReplyProcessRes
 from app.services.pipeline import get_project_or_404, process_client_reply
 from app.services.versioning import compute_version_diff
 
-router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Replies & Version History"], dependencies=[Depends(require_api_key)])
+router = APIRouter(
+    prefix="/api/v1/projects/{project_id}",
+    tags=["Replies & Version History"],
+    dependencies=[Depends(require_api_key), Depends(require_project_access)],
+)
 
 
 @router.post("/replies", response_model=ReplyProcessResponse, summary="Process a client follow-up reply idempotently and re-audit scope")

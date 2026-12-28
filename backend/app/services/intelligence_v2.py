@@ -196,7 +196,8 @@ def detect_project_domain(text: str) -> Dict[str, Any]:
     scores: Dict[str, int] = {}
     matched_kw: Dict[str, List[str]] = {}
     for domain, keywords in _DOMAIN_RULES:
-        hits = [kw for kw in keywords if kw in low]
+        # Word-boundary matching avoids false positives like "rag" in "storage" or "cart" in "carton".
+        hits = [kw for kw in keywords if re.search(rf"\b{re.escape(kw)}\b", low)]
         if hits:
             scores[domain] = len(hits)
             matched_kw[domain] = hits
@@ -304,11 +305,21 @@ _ICEBERG_RULES: Tuple[Dict[str, Any], ...] = (
 )
 
 
+_NEG_PREFIX_RE = re.compile(r"\b(?:no|not|without|avoid|exclude|excluding|never|zero|skip)\b(?:\s+\w+){0,2}\s*$", re.IGNORECASE)
+
+
+def _is_negated_before(text: str, start_idx: int) -> bool:
+    prefix = text[max(0, start_idx - 28):start_idx]
+    return bool(_NEG_PREFIX_RE.search(prefix))
+
+
 def detect_iceberg_features(text: str) -> List[Dict[str, Any]]:
     hits: List[Dict[str, Any]] = []
+    src = text or ""
     for rule in _ICEBERG_RULES:
-        m = re.search(rule["pattern"], text or "", re.IGNORECASE)
-        if m:
+        for m in re.finditer(rule["pattern"], src, re.IGNORECASE):
+            if _is_negated_before(src, m.start()):
+                continue
             hits.append(
                 {
                     "id": rule["id"],
@@ -319,6 +330,7 @@ def detect_iceberg_features(text: str) -> List[Dict[str, Any]]:
                     "note": "BriefReady flags unstated decisions only — no answers are assumed.",
                 }
             )
+            break
     return hits
 
 
@@ -373,9 +385,11 @@ _RED_FLAG_RULES: Tuple[Dict[str, Any], ...] = (
 
 def detect_red_flags(text: str) -> List[Dict[str, Any]]:
     flags: List[Dict[str, Any]] = []
+    src = text or ""
     for rule in _RED_FLAG_RULES:
-        m = re.search(rule["pattern"], text or "", re.IGNORECASE)
-        if m:
+        for m in re.finditer(rule["pattern"], src, re.IGNORECASE):
+            if _is_negated_before(src, m.start()):
+                continue
             flags.append(
                 {
                     "id": rule["id"],
@@ -385,6 +399,7 @@ def detect_red_flags(text: str) -> List[Dict[str, Any]]:
                     "boundary_wording": rule["boundary_wording"],
                 }
             )
+            break
     return flags
 
 
@@ -496,7 +511,7 @@ def detect_cross_file_conflicts(sources: Sequence[Dict[str, str]]) -> List[Dict[
                 "budget_quote": bud[2] if bud else None,
                 "pages": pg.group(1) if pg else None,
                 "pages_quote": pg.group(0) if pg else None,
-                "payments": "defer" if pay_out else ("include" if pay_in else None),
+                "payments": "both" if (pay_in and pay_out) else ("defer" if pay_out else ("include" if pay_in else None)),
                 "host": host_m.group(1).upper() if host_m else None,
                 "owner": "client" if owner_client else ("builder" if owner_builder else None),
             }
@@ -759,7 +774,15 @@ def detect_change_request(locked_text: str, new_message: str, project_name: str 
     additions: List[Dict[str, str]] = []
     for pat, label, effort in _CR_FEATURE_MAP:
         m = re.search(pat, msg_low, re.IGNORECASE)
-        if m and not re.search(pat, base_low, re.IGNORECASE):
+        if not m:
+            continue
+        base_m = re.search(pat, base_low, re.IGNORECASE)
+        # If the locked brief explicitly deferred or excluded this feature, requesting it now IS out of Phase 1 scope.
+        explicitly_excluded = False
+        if base_m:
+            ctx_win = base_low[max(0, base_m.start() - 40):min(len(base_low), base_m.end() + 40)]
+            explicitly_excluded = bool(re.search(r"\b(?:defer|no|without|exclude|skip|phase\s*2|later|out\s+of\s+scope|not\s+included)\b", ctx_win))
+        if not base_m or explicitly_excluded:
             additions.append({"feature": label, "quote": m.group(0), "rough_effort": effort, "classification": "OUT OF ORIGINAL SCOPE"})
 
     # Also catch explicit "can you also add X" even if not in predefined map.
@@ -981,7 +1004,7 @@ def deconstruct_like_references(text: str) -> List[Dict[str, Any]]:
     hits: List[Dict[str, Any]] = []
     for m in re.finditer(r"\b(?:like|similar\s+to|inspired\s+by)\s+([A-Z]?[a-zA-Z0-9.\-]{2,24})", text or "", re.IGNORECASE):
         ref = m.group(1).strip(".,;:")
-        if ref.lower() in {"this", "that", "it", "the", "a", "an", "to", "you", "we", "me", "my", "our", "them", "above", "before", "later", "possible", "adding", "having"}:
+        if ref.lower() in {"this", "that", "it", "the", "a", "an", "to", "you", "we", "me", "my", "our", "them", "above", "before", "later", "possible", "adding", "having", "more", "fast", "good", "nice", "real", "some", "very", "just"}:
             continue
         hits.append({
             "phrase": m.group(0).strip(),

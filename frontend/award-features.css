@@ -853,7 +853,7 @@ body.approval-mode #webgl-fallback {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 95;
+  z-index: 120;
   min-width: 210px;
   padding: 10px;
   border-radius: 12px;
@@ -943,11 +943,12 @@ html[dir="rtl"] .br-why-line { border-left: none; border-right: 3px solid var(--
 
 @media (max-width: 768px) {
   .br-tools-pop { right: 0; min-width: 195px; }
-  .br-tour-card { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .br-tour-card { left: 10px; right: 10px; bottom: 76px; width: auto; }
   .br-vs-grid { grid-template-columns: minmax(0, 1fr); text-align: center; }
   .br-vs-badge { justify-self: center; }
   .br-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .br-live-loader { width: calc(100vw - 16px); bottom: 10px; }
+  .br-live-loader { width: calc(100vw - 16px); bottom: 76px; }
+  .br-i18n-badge { bottom: 76px; }
 }
 
 /* Instant Interactive MCQ Answering Cards (Oasis + SoloByte inspired) */

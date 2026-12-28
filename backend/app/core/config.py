@@ -35,11 +35,11 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
 
-    gemini_model: str = "gemini-4-hydrogen"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_fallback_models: str = (
-        "gemini-4-argon,gemini-4-neon,gemini-4-carbon,"
-        "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,"
-        "gemini-3.1-flash-lite,gemini-3-flash-preview"
+        "gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3.6-flash,"
+        "gemini-helium,gemini-4-hydrogen,gemini-3-flash-preview,"
+        "gemini-2.5-flash-lite,gemma-4-31b-it,gemma-4-26b-a4b-it"
     )
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_timeout_seconds: float = 0.0

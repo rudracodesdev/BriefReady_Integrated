@@ -59,7 +59,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_origin_regex=(settings.cors_origin_regex.strip() or None),
-        allow_credentials=True,
+        # Auth uses Authorization Bearer tokens (not cookies), so disable wildcard credentialed CORS.
+        allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )

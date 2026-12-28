@@ -70,7 +70,7 @@ def evaluate_approval_blockers(
         return any(f.category == cat and f.status == RequirementStatus.CONFIRMED.value for f in findings)
 
     if profile.require_deadline_confirmed and not _category_confirmed(FindingCategory.DEADLINE.value):
-        if not any(b["finding_key"] == "gap:deadline" for b in blockers if "finding_key" in b):
+        if not any(b.get("code") == "open_p1_blocker" and "deadline" in (b.get("finding_key", "") + b.get("message", "")).lower() for b in blockers):
             blockers.append(
                 {
                     "code": "deadline_unconfirmed",
@@ -81,7 +81,7 @@ def evaluate_approval_blockers(
             )
 
     if profile.require_owner_confirmed and not _category_confirmed(FindingCategory.CONTENT_OWNERSHIP.value):
-        if not any(b["finding_key"] == "gap:content_ownership" for b in blockers if "finding_key" in b):
+        if not any(b.get("code") == "open_p1_blocker" and any(k in (b.get("finding_key", "") + b.get("message", "")).lower() for k in ("owner", "content")) for b in blockers):
             blockers.append(
                 {
                     "code": "owner_unconfirmed",

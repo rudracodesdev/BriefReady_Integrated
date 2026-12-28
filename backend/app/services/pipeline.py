@@ -702,6 +702,8 @@ async def process_client_reply(
                     "quote": persisted_quote,
                 }
             )
+            # Always record every reply in audit evidence_history (even contradictory/unclear replies).
+            existing_f.evidence_history = history
             # Upgrade status when reply supplies stronger/verified information or explicit deferral.
             should_update = (
                 vf.status == RequirementStatus.CONFIRMED.value
@@ -729,7 +731,6 @@ async def process_client_reply(
                     existing_f.vague_terms = []
                 else:
                     existing_f.vague_terms = list(dict.fromkeys((existing_f.vague_terms or []) + vf.vague_terms))
-                existing_f.evidence_history = history
 
                 if (
                     prev_status != RequirementStatus.CONFIRMED.value

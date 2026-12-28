@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_api_key
+from app.api.deps import get_db, require_api_key, require_project_access
 from app.core.config import Settings, get_settings
 from app.core.exceptions import BriefReadyError, PayloadTooLargeError
 from app.db.models import Project, UserProjectLink
@@ -220,7 +220,12 @@ def update_project(
     return serialize_project_detail(project)
 
 
-@router.post("/projects/{project_id}/analyze", response_model=ProjectDetailOut, summary="Analyze an initial request into an existing project")
+@router.post(
+    "/projects/{project_id}/analyze",
+    response_model=ProjectDetailOut,
+    dependencies=[Depends(require_project_access)],
+    summary="Analyze an initial request into an existing project",
+)
 async def analyze_into_project(
     project_id: str,
     payload: AnalyzeMessageRequest,
@@ -249,13 +254,23 @@ async def analyze_into_project(
     return serialize_project_detail(project)
 
 
-@router.get("/projects/{project_id}/brief/markdown", response_class=PlainTextResponse, summary="Export editable brief as Markdown")
+@router.get(
+    "/projects/{project_id}/brief/markdown",
+    response_class=PlainTextResponse,
+    dependencies=[Depends(require_project_access)],
+    summary="Export editable brief as Markdown",
+)
 def export_brief_markdown(project_id: str, db: Session = Depends(get_db)) -> PlainTextResponse:
     project = get_project_or_404(db, project_id)
     return PlainTextResponse(content=project.brief_markdown or "# Empty Project Brief\n", media_type="text/markdown")
 
 
-@router.get("/projects/{project_id}/questions/copy", response_class=PlainTextResponse, summary="Export open prioritised questions ready to copy")
+@router.get(
+    "/projects/{project_id}/questions/copy",
+    response_class=PlainTextResponse,
+    dependencies=[Depends(require_project_access)],
+    summary="Export open prioritised questions ready to copy",
+)
 def export_copyable_questions(project_id: str, db: Session = Depends(get_db)) -> PlainTextResponse:
     project = get_project_or_404(db, project_id)
     open_qs = [q for q in project.questions if q.status == "open"]

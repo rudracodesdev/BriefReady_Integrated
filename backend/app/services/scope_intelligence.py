@@ -233,7 +233,7 @@ def detect_scope_alerts(
             "USD": budget_amount,
             "EUR": budget_amount * 1.08,
             "GBP": budget_amount * 1.27,
-            "INR": budget_amount / 84.0,
+            "INR": budget_amount / 84.5,
         }.get(budget_currency.upper(), budget_amount)
         # Heuristic floor: $400 per confirmed deliverable/feature item.
         estimated_floor_usd = max(500.0, confirmed_phase1_features * 400.0)

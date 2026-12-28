@@ -9,14 +9,14 @@
 
   const TOKEN_KEY = 'briefready_auth_token';
   const USER_KEY = 'briefready_auth_user';
-  const LOCAL_USERS_KEY = 'briefready_local_users_v1';
   const WS_PREFIX = 'briefready_user_ws_';
+  // Clean up any legacy plaintext local password cache if present from older builds.
+  try { localStorage.removeItem('briefready_local_users_v1'); } catch { /* ignore */ }
 
   const DEMO_BUILDER = {
     id: 'demo_builder_local',
     name: 'Demo Builder',
     email: 'builder@briefready.demo',
-    password: 'Demo@1234',
     role: 'builder',
     role_label: 'Agency / Team',
     is_demo: true
@@ -25,7 +25,6 @@
     id: 'demo_client_local',
     name: 'Demo Client',
     email: 'client@briefready.demo',
-    password: 'Demo@1234',
     role: 'client',
     role_label: 'Client',
     is_demo: true
@@ -42,7 +41,7 @@
       else node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat()) {
-      if (c === null || c === undefined || c === false) continue;
+      if (c === null || c === undefined || c === false || c === true) continue;
       node.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
     }
     return node;
@@ -109,17 +108,6 @@
     } catch { /* ignore */ }
   }
 
-  function getLocalUsers() {
-    try {
-      const list = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '[]');
-      return Array.isArray(list) ? list : [];
-    } catch { return []; }
-  }
-
-  function saveLocalUsers(list) {
-    try { localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
-  }
-
   function setStatus(msg, isErr = false) {
     const box = $('auth-status-msg');
     if (!box) return;
@@ -131,15 +119,13 @@
 
   async function persistRoleChange(nextRole) {
     if (!currentUser) return;
+    if (currentUser.is_demo) {
+      studio()?.toast?.('DEMO ROLE IS FIXED — USE THE OTHER DEMO BUTTON TO SWITCH');
+      return;
+    }
     const normalized = nextRole === 'client' ? 'client' : 'builder';
     currentUser = { ...currentUser, role: normalized, role_label: roleLabelOf(normalized) };
     try { localStorage.setItem(USER_KEY, JSON.stringify(currentUser)); } catch { /* ignore */ }
-    // Also update local user registry when offline
-    if (!currentUser.is_demo) {
-      const list = getLocalUsers();
-      const idx = list.findIndex((u) => u.email.toLowerCase() === currentUser.email.toLowerCase());
-      if (idx >= 0) { list[idx].role = normalized; saveLocalUsers(list); }
-    }
     const cfg = studio()?.getApiConfig?.();
     const token = localStorage.getItem(TOKEN_KEY) || '';
     if (cfg?.online && token && !token.startsWith('local_')) {
@@ -356,25 +342,20 @@
 
     setStatus('Signing in...');
     const cfg = studio()?.getApiConfig?.();
-    if (cfg?.online) {
-      try {
-        const res = await studio().apiFetch('/api/v1/auth/login', { method: 'POST', body: { email, password } });
-        remoteProjectsCache = Array.isArray(res.saved_projects) ? res.saved_projects : [];
-        saveSession(res.token, res.user);
-        closeAuthModal();
-        if (studio()?.refreshFromBackend) { try { await studio().refreshFromBackend(); } catch { /* ignore */ } }
-        studio()?.toast?.(`WELCOME BACK, ${res.user.name.toUpperCase()} (${res.saved_projects_count || 0} SAVED)`, true);
-        return;
-      } catch (err) {
-        if (err.status === 401) { setStatus(err.message || 'Invalid email or password.', true); return; }
-      }
+    if (!cfg?.online) {
+      setStatus('Backend is offline — use a 1-click Demo button above or continue in Guest mode (no passwords stored locally).', true);
+      return;
     }
-    const candidates = [DEMO_BUILDER, DEMO_CLIENT, ...getLocalUsers()];
-    const hit = candidates.find((u) => u.email.toLowerCase() === email && u.password === password);
-    if (!hit) { setStatus('Invalid email or password. Try a 1-click Demo button above.', true); return; }
-    saveSession(`local_${Date.now()}`, { id: hit.id, name: hit.name, email: hit.email, role: hit.role, role_label: roleLabelOf(hit.role), is_demo: Boolean(hit.is_demo) });
-    closeAuthModal();
-    studio()?.toast?.(`SIGNED IN LOCALLY: ${hit.name.toUpperCase()}`, true);
+    try {
+      const res = await studio().apiFetch('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+      remoteProjectsCache = Array.isArray(res.saved_projects) ? res.saved_projects : [];
+      saveSession(res.token, res.user);
+      closeAuthModal();
+      if (studio()?.refreshFromBackend) { try { await studio().refreshFromBackend(); } catch { /* ignore */ } }
+      studio()?.toast?.(`WELCOME BACK, ${res.user.name.toUpperCase()} (${res.saved_projects_count || 0} SAVED)`, true);
+    } catch (err) {
+      setStatus(err.message || 'Sign in failed. Please try again or use a 1-click Demo button.', true);
+    }
   }
 
   async function doRegister(e) {
@@ -389,32 +370,21 @@
 
     setStatus('Creating account...');
     const cfg = studio()?.getApiConfig?.();
-    if (cfg?.online) {
-      try {
-        const res = await studio().apiFetch('/api/v1/auth/register', { method: 'POST', body: { name, email, password, role } });
-        remoteProjectsCache = Array.isArray(res.saved_projects) ? res.saved_projects : [];
-        saveSession(res.token, res.user);
-        closeAuthModal();
-        if (studio()?.refreshFromBackend) { try { await studio().refreshFromBackend(); } catch { /* ignore */ } }
-        studio()?.selectDesk?.(0);
-        studio()?.toast?.(`ACCOUNT CREATED: ${res.user.name.toUpperCase()} (${roleLabelOf(role).toUpperCase()})`, true);
-        return;
-      } catch (err) {
-        if (err.status === 409 || err.status === 422) { setStatus(err.message, true); return; }
-      }
-    }
-    const list = getLocalUsers();
-    if (list.some((u) => u.email.toLowerCase() === email)) {
-      setStatus('An account with this email already exists locally. Please sign in.', true);
+    if (!cfg?.online) {
+      setStatus('Backend is offline — account registration requires the server so passwords are never stored in browser storage.', true);
       return;
     }
-    const user = { id: `local_u_${Date.now()}`, name, email, password, role, role_label: roleLabelOf(role), is_demo: false };
-    list.push(user);
-    saveLocalUsers(list);
-    saveSession(`local_${Date.now()}`, { id: user.id, name, email, role, role_label: roleLabelOf(role), is_demo: false });
-    closeAuthModal();
-    studio()?.selectDesk?.(0);
-    studio()?.toast?.(`ACCOUNT READY: ${name.toUpperCase()} (${roleLabelOf(role).toUpperCase()})`, true);
+    try {
+      const res = await studio().apiFetch('/api/v1/auth/register', { method: 'POST', body: { name, email, password, role } });
+      remoteProjectsCache = Array.isArray(res.saved_projects) ? res.saved_projects : [];
+      saveSession(res.token, res.user);
+      closeAuthModal();
+      if (studio()?.refreshFromBackend) { try { await studio().refreshFromBackend(); } catch { /* ignore */ } }
+      studio()?.selectDesk?.(0);
+      studio()?.toast?.(`ACCOUNT CREATED: ${res.user.name.toUpperCase()} (${roleLabelOf(role).toUpperCase()})`, true);
+    } catch (err) {
+      setStatus(err.message || 'Could not create account right now.', true);
+    }
   }
 
   async function doLogout() {

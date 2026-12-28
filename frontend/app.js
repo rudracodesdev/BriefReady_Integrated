@@ -160,7 +160,10 @@
       const month = MONTHS[dMonY[2].toLowerCase()];
       const year = dMonY[3] ? Number(dMonY[3]) : now.getFullYear();
       if (month !== undefined && day >= 1 && day <= 31) {
-        return classifyDate(new Date(year, month, day), now);
+        const dt = new Date(year, month, day);
+        if (dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === day) {
+          return classifyDate(dt, now);
+        }
       }
     }
 
@@ -170,7 +173,10 @@
       const day = Number(monDY[2]);
       const year = monDY[3] ? Number(monDY[3]) : now.getFullYear();
       if (month !== undefined && day >= 1 && day <= 31) {
-        return classifyDate(new Date(year, month, day), now);
+        const dt = new Date(year, month, day);
+        if (dt.getFullYear() === year && dt.getMonth() === month && dt.getDate() === day) {
+          return classifyDate(dt, now);
+        }
       }
     }
 
@@ -562,9 +568,14 @@
     else if (upper.includes('EUR') || s.includes('€')) currency = 'EUR';
     else if (upper.includes('GBP') || s.includes('£')) currency = 'GBP';
     else if (upper.includes('USD') || s.includes('$')) currency = 'USD';
-    const numMatch = s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+    const numMatch = s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k|lakh|lakhs|cr|crore)?\b/i);
     if (!numMatch) return null;
-    return { amount: Number(numMatch[1]), currency };
+    let amount = Number(numMatch[1]);
+    const mult = (numMatch[2] || '').toLowerCase();
+    if (mult === 'k') amount *= 1000;
+    else if (mult === 'lakh' || mult === 'lakhs') amount *= 100000;
+    else if (mult === 'cr' || mult === 'crore') amount *= 10000000;
+    return { amount, currency };
   }
 
   function buildMarkdownExport(project) {
@@ -791,7 +802,7 @@
       else node.setAttribute(k, String(v));
     }
     for (const child of children.flat()) {
-      if (child === null || child === undefined || child === false) continue;
+      if (child === null || child === undefined || child === false || child === true) continue;
       node.appendChild(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
     }
     return node;
@@ -1560,11 +1571,8 @@
         return el('div', {
           id: `finding-card-${item.id}`,
           className: 'card finding-card-item',
-          role: 'button',
-          tabindex: '0',
           style: { textAlign: 'left', width: '100%', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' },
-          onClick: () => flashQuote(item.id),
-          onKeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flashQuote(item.id); } }
+          onClick: () => flashQuote(item.id)
         }, ...children);
       }));
     }
@@ -1731,13 +1739,20 @@
           type: 'button',
           className: `btn btn-sm ${check.can_approve ? 'btn-emerald' : 'btn-amber'}`,
           onClick: async () => {
+            let actorName = 'Workspace Reviewer';
+            let actorRole = 'freelancer';
+            try {
+              const u = JSON.parse(localStorage.getItem('briefready_auth_user') || 'null');
+              if (u?.name) actorName = u.name;
+              if (u?.role) actorRole = u.role === 'client' ? 'client' : 'freelancer';
+            } catch { /* ignore */ }
             try {
               await apiFetch(`/api/v1/projects/${proj.backendId}/approvals`, {
                 method: 'POST',
                 body: {
                   decision: check.can_approve ? 'approved' : 'changes_requested',
-                  approver_name: 'Workspace Reviewer',
-                  approver_role: 'freelancer',
+                  approver_name: actorName,
+                  approver_role: actorRole,
                   notes: check.can_approve ? 'Approved via BriefReady Studio' : `${check.blocker_count} blocker(s) open`
                 }
               });
@@ -1759,9 +1774,13 @@
           onClick: () => openRulesModal(proj)
         }, 'Rules & Audit');
 
+        const humanizeBlocker = (code) => String(code || 'blocker')
+          .replace(/_/g, ' ')
+          .toLowerCase()
+          .replace(/\b\w/g, (c) => c.toUpperCase());
         const blockerNodes = Array.isArray(check.blockers) && check.blockers.length
           ? [el('div', { style: { width: '100%', display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid var(--border)' } },
-              ...check.blockers.slice(0, 6).map(b => el('span', { className: 'stamp stamp-miss', title: b.reason || b.message || '' }, `✕ ${b.title || b.label || b.code || 'Blocker'}`)))]
+              ...check.blockers.slice(0, 6).map(b => el('span', { className: 'stamp stamp-miss', title: b.reason || b.message || '' }, `✕ ${b.title || b.label || b.message || humanizeBlocker(b.code)}`)))]
           : [];
 
         bar.replaceChildren(
@@ -2238,19 +2257,21 @@
       const btn = document.getElementById('api-status-btn');
       if (btn) {
         btn.textContent = apiConfig.online ? 'API: ONLINE' : 'API: LOCAL';
-        btn.className = `btn btn-sm hide-sm ${apiConfig.online ? 'btn-emerald' : 'btn-subtle'}`;
+        btn.className = `btn btn-sm ${apiConfig.online ? 'btn-emerald' : 'btn-subtle'}`;
       }
       const st = document.getElementById('api-modal-status');
       if (st) {
         st.textContent = apiConfig.online
-          ? `Connected to ${apiConfig.baseUrl}`
-          : `Local offline mode (${apiConfig.lastError || 'backend not detected'})`;
+          ? `Verified connected to ${apiConfig.baseUrl}`
+          : (apiConfig.lastError
+            ? `Local offline mode (${apiConfig.lastError})`
+            : `Not tested yet — click "Test & Sync" to probe ${apiConfig.baseUrl}`);
       }
     }
 
     async function checkBackendHealthAndSync(silent = true) {
       try {
-        await apiFetch('/health', { timeoutMs: 2500 });
+        await apiFetch('/health', { timeoutMs: 8500 });
         apiConfig.online = true;
         apiConfig.lastError = '';
         // Only load previous projects when an individual profile is signed in with a backend Bearer token.
@@ -2396,6 +2417,7 @@
       proj.sourceText = val;
       proj.originalSourceText = val;
       proj.rawUnmaskedText = val;
+      proj.backendMeta = null;
       const parsed = parseBrief(val);
       proj.items = parsed.items;
       proj.brief = parsed.brief;
@@ -2479,13 +2501,9 @@
       }
       selectDesk(ord[pos + 1]);
     });
-    document.getElementById('brand-home-btn').addEventListener('click', () => {
-      if (window.innerWidth <= 768) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      officeCanvas?.resetOverview?.();
-      closeDrawer();
+    document.getElementById('brand-home-btn')?.addEventListener('click', (e) => {
+      if (e.currentTarget.tagName === 'A') return;
+      window.location.href = window.location.protocol === 'file:' ? '../index.html' : '/';
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && document.body.classList.contains('drawer-open') && !document.querySelector('.modal-overlay.is-open')) {
@@ -2507,7 +2525,9 @@
     document.querySelectorAll('.sample-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const val = SAMPLES[btn.dataset.sample] || SAMPLES.proposal;
-        document.getElementById('source-input').value = val;
+        const ta = document.getElementById('source-input');
+        ta.value = val;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
         runAnalysis();
       });
     });
@@ -2624,7 +2644,7 @@
       }
       const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.md`; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.md`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast('MARKDOWN BRIEF DOWNLOADED');
     });
     document.getElementById('desk5-history-btn').addEventListener('click', () => {
@@ -2638,7 +2658,7 @@
     document.getElementById('download-json-btn').addEventListener('click', () => {
       const blob = new Blob([buildJsonExport(getActiveProject())], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.json`; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.name)}-brief.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast('JSON DOWNLOADED');
     });
     document.getElementById('print-btn').addEventListener('click', () => {
@@ -3529,24 +3549,28 @@
 
         renderer.render(scene, camera);
 
-        // Live 3D-to-2D Tether Line connecting active 3D desk to floating workspace header
+        // Live 3D-to-2D Tether Line connecting active 3D desk to floating workspace header (dirty-checked to avoid 60fps DOM thrashing)
         const tetherLine = document.getElementById('tether-line');
         const tetherDot = document.getElementById('tether-dot');
         const drawerHead = document.querySelector('.drawer-head');
         if (tetherLine && tetherDot && drawerHead && document.body.classList.contains('drawer-open') && window.innerWidth > 768 && !document.body.classList.contains('approval-mode')) {
           const st = stations[appData.activeDesk] || stations[0];
           const v = new THREE.Vector3(st.pos[0], 1.5, st.pos[2]).project(camera);
-          const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
-          const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+          const sx = Math.round(((v.x * 0.5 + 0.5) * window.innerWidth) * 2) / 2;
+          const sy = Math.round(((-v.y * 0.5 + 0.5) * window.innerHeight) * 2) / 2;
           const hr = drawerHead.getBoundingClientRect();
-          const tx = hr.left + hr.width * 0.5;
-          const ty = hr.bottom;
-          tetherLine.setAttribute('x1', String(sx));
-          tetherLine.setAttribute('y1', String(sy));
-          tetherLine.setAttribute('x2', String(tx));
-          tetherLine.setAttribute('y2', String(ty));
-          tetherDot.setAttribute('cx', String(sx));
-          tetherDot.setAttribute('cy', String(sy));
+          const tx = Math.round((hr.left + hr.width * 0.5) * 2) / 2;
+          const ty = Math.round(hr.bottom * 2) / 2;
+          const sig = `${sx},${sy},${tx},${ty}`;
+          if (tetherLine.dataset.sig !== sig) {
+            tetherLine.dataset.sig = sig;
+            tetherLine.setAttribute('x1', String(sx));
+            tetherLine.setAttribute('y1', String(sy));
+            tetherLine.setAttribute('x2', String(tx));
+            tetherLine.setAttribute('y2', String(ty));
+            tetherDot.setAttribute('cx', String(sx));
+            tetherDot.setAttribute('cy', String(sy));
+          }
         }
       }
 
@@ -3575,6 +3599,10 @@
         resetOverview() {
           desiredPos.set(0, 14.2, 19.6);
           desiredTarget.set(0, 0.8, 0.3);
+        },
+        setCameraPose(pos, target) {
+          if (Array.isArray(pos) && pos.length === 3) desiredPos.set(pos[0], pos[1], pos[2]);
+          if (Array.isArray(target) && target.length === 3) desiredTarget.set(target[0], target[1], target[2]);
         },
         setVisible(vis) {
           officeVisible = vis;
@@ -3793,6 +3821,20 @@
       },
       getDefaultApiBase: () => DEFAULT_API_BASE
     });
+
+    // Honor deep-link query params from standalone home.html (?desk=0..5, ?role=client|freelancer, ?demo=1, ?demo_auth=builder|client)
+    try {
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get('role') === 'client') setTimeout(() => document.querySelector('.role-btn[data-role="client"]')?.click(), 120);
+      else if (qp.get('role') === 'freelancer') setTimeout(() => document.querySelector('.role-btn[data-role="freelancer"]')?.click(), 120);
+      if (qp.get('demo') === '1') setTimeout(() => document.getElementById('hero-demo-btn')?.click(), 180);
+      else if (qp.get('demo_auth') === 'builder') setTimeout(() => document.getElementById('hero-demo-builder-btn')?.click(), 220);
+      else if (qp.get('demo_auth') === 'client') setTimeout(() => document.getElementById('hero-demo-client-btn')?.click(), 220);
+      else if (qp.has('desk')) {
+        const dIdx = Number(qp.get('desk'));
+        if (Number.isInteger(dIdx) && dIdx >= 0 && dIdx <= 5) setTimeout(() => selectDesk(dIdx), 160);
+      }
+    } catch { /* ignore */ }
 
     updatePersistBtn();
     document.getElementById('source-input').value = state.sourceText || '';

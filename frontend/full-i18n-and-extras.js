@@ -21,7 +21,7 @@
       else node.setAttribute(k, v === true ? '' : String(v));
     }
     for (const c of children.flat()) {
-      if (c === null || c === undefined || c === false) continue;
+      if (c === null || c === undefined || c === false || c === true) continue;
       node.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
     }
     return node;
@@ -48,13 +48,33 @@
     'br-loader-timer', 'intake-char-counter', 'hud-verified', 'hud-hazards', 'hud-desks',
     'live-call-transcript', 'round3-chat-message', 'br-i18n-badge'
   ]);
+  // Never send user/project content containers to third-party GET translation APIs (prevents PII leakage!).
+  const PRIVATE_USER_IDS = new Set([
+    'audit-source-hl', 'audit-list', 'audit-chat-bubbles', 'brief-fields',
+    'project-tabs', 'copilot-history', 'sources-thread-panel', 'wireframe-pin-panel',
+    'questions-pre', 'desk3-alerts-box', 'auth-saved-projects-box'
+  ]);
+
+  function isPrivateNode(node) {
+    let cur = node.nodeType === 1 ? node : node.parentElement;
+    while (cur && cur !== document.body) {
+      if (PRIVATE_USER_IDS.has(cur.id)) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
   const origTextMap = new WeakMap();
   const origPlaceholderMap = new WeakMap();
-  const CACHE_KEY = 'br_i18n_cache_v2';
+  const origOptionMap = new WeakMap();
+  const origTitleMap = new WeakMap();
+  const appliedTextMap = new WeakMap();
+  const CACHE_KEY = 'br_i18n_cache_v3';
   let txCache = {};
   try { txCache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch { txCache = {}; }
   let activeUiLang = localStorage.getItem('briefready_ui_lang') || 'en';
   let txRunId = 0;
+  let txApplying = false;
+  let mutDebounce = null;
 
   function saveCache() {
     try {
@@ -86,9 +106,11 @@
   function collectTranslatableNodes() {
     const textNodes = [];
     const placeholderEls = [];
+    const optionEls = [];
+    const titleEls = [];
     const roots = [
       $('top-hud'), $('hero-stage'), $('desk-drawer'), $('br-tour-card'),
-      $('br-live-loader'), $('approval-portal-root'), $('desk-tooltip'),
+      $('br-live-loader'), $('approval-portal-root'), $('desk-tooltip'), $('br-footer'),
       ...document.querySelectorAll('.modal-overlay')
     ].filter(Boolean);
     for (const root of roots) {
@@ -96,11 +118,16 @@
       let n;
       while ((n = walker.nextNode())) {
         if (shouldSkipEl(n)) continue;
-        const orig = origTextMap.has(n) ? origTextMap.get(n) : n.nodeValue;
+        // Detect if a framework re-render replaced text under an existing node.
+        const curVal = n.nodeValue || '';
+        const prevApplied = appliedTextMap.get(n);
+        if (!origTextMap.has(n) || (prevApplied !== undefined && curVal !== prevApplied)) {
+          origTextMap.set(n, curVal);
+        }
+        const orig = origTextMap.get(n);
         const trimmed = (orig || '').trim();
-        if (!trimmed || trimmed.length < 2 || trimmed.length > 480) continue;
+        if (!trimmed || trimmed.length < 2 || trimmed.length > 1000) continue;
         if (/^[\d\s.,:%/+\-→←✕✓!•|·()[\]#$₹€£@]+$/.test(trimmed)) continue;
-        if (!origTextMap.has(n)) origTextMap.set(n, orig);
         textNodes.push(n);
       }
       root.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((inp) => {
@@ -110,43 +137,138 @@
         if (!origPlaceholderMap.has(inp)) origPlaceholderMap.set(inp, orig);
         placeholderEls.push(inp);
       });
+      root.querySelectorAll('select').forEach((sel) => {
+        if (sel.id === 'ui-lang-select' || sel.id === 'round3-builder-language' || sel.id === 'round3-client-language') return;
+        sel.querySelectorAll('option').forEach((opt) => {
+          const orig = origOptionMap.has(opt) ? origOptionMap.get(opt) : (opt.textContent || '');
+          const t = orig.trim();
+          if (!t || t.length < 2) return;
+          if (!origOptionMap.has(opt)) origOptionMap.set(opt, orig);
+          optionEls.push(opt);
+        });
+      });
+      root.querySelectorAll('[title]').forEach((elTitle) => {
+        if (elTitle.id === 'ui-lang-select') return;
+        const orig = origTitleMap.has(elTitle) ? origTitleMap.get(elTitle) : elTitle.getAttribute('title');
+        if (!orig || orig.length < 2) return;
+        if (!origTitleMap.has(elTitle)) origTitleMap.set(elTitle, orig);
+        titleEls.push(elTitle);
+      });
     }
-    return { textNodes, placeholderEls };
+    return { textNodes, placeholderEls, optionEls, titleEls };
   }
 
   function restoreEnglish() {
-    const { textNodes, placeholderEls } = collectTranslatableNodes();
-    for (const n of textNodes) {
-      if (origTextMap.has(n)) n.nodeValue = origTextMap.get(n);
-    }
-    for (const inp of placeholderEls) {
-      if (origPlaceholderMap.has(inp)) inp.setAttribute('placeholder', origPlaceholderMap.get(inp));
+    txApplying = true;
+    try {
+      const { textNodes, placeholderEls, optionEls, titleEls } = collectTranslatableNodes();
+      for (const n of textNodes) {
+        if (origTextMap.has(n)) {
+          const orig = origTextMap.get(n);
+          n.nodeValue = orig;
+          appliedTextMap.set(n, orig);
+        }
+      }
+      for (const inp of placeholderEls) {
+        if (origPlaceholderMap.has(inp)) inp.setAttribute('placeholder', origPlaceholderMap.get(inp));
+      }
+      for (const opt of optionEls) {
+        if (origOptionMap.has(opt)) opt.textContent = origOptionMap.get(opt);
+      }
+      for (const tEl of titleEls) {
+        if (origTitleMap.has(tEl)) tEl.setAttribute('title', origTitleMap.get(tEl));
+      }
+    } finally {
+      txApplying = false;
     }
     showTxBadge('');
   }
 
-  async function fetchTranslation(str, iso) {
-    const key = `${iso}::${str}`;
-    if (txCache[key]) return txCache[key];
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+  async function fetchGtxBatchChromeOnly(items, iso) {
+    if (!items.length) return {};
+    const out = {};
+    const chunks = [];
+    let cur = [];
+    let len = 0;
+    for (const s of items) {
+      if (s.length > 480) continue;
+      if (cur.length && (len + s.length + 1 > 1600 || cur.length >= 20)) {
+        chunks.push(cur);
+        cur = [];
+        len = 0;
+      }
+      cur.push(s);
+      len += s.length + 1;
+    }
+    if (cur.length) chunks.push(cur);
+
+    await Promise.all(chunks.map(async (ch) => {
+      const joined = ch.map((s) => s.replace(/\r?\n/g, ' ⏎ ')).join('\n');
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+      try {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(iso)}&dt=t&q=${encodeURIComponent(joined)}`;
+        const resp = await fetch(url, { signal: ctrl?.signal });
+        if (resp.ok) {
+          const data = await resp.json();
+          const merged = (Array.isArray(data?.[0]) ? data[0] : []).map((seg) => seg?.[0] || '').join('');
+          const lines = merged.split('\n');
+          if (lines.length === ch.length) {
+            ch.forEach((origS, i) => {
+              const cleaned = (lines[i] || '').replace(/\s*⏎\s*/g, '\n').trim();
+              if (cleaned) out[origS] = cleaned;
+            });
+            return;
+          }
+        }
+      } catch { /* fall through to MyMemory */ }
+      finally { if (timer) clearTimeout(timer); }
+      await Promise.all(ch.slice(0, 12).map(async (s) => {
+        const tx = await fetchTranslation(s, iso);
+        if (tx && tx !== s) out[s] = tx;
+      }));
+    }));
+    return out;
+  }
+
+  function paintTranslatedNodes(iso, textNodes, placeholderEls, optionEls, titleEls) {
+    txApplying = true;
     try {
-      const resp = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(str)}&langpair=en|${iso}`, { signal: ctrl?.signal });
-      if (resp.ok) {
-        const j = await resp.json();
-        const t = (j?.responseData?.translatedText || '').trim();
-        if (t && !t.toUpperCase().includes('MYMEMORY WARNING') && t.toLowerCase() !== 'query length limit exceeded') {
-          txCache[key] = t;
-          return t;
+      for (const n of textNodes) {
+        const origRaw = origTextMap.get(n);
+        const orig = origRaw?.trim();
+        const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+        if (tx) {
+          const lead = origRaw.match(/^\s*/)[0];
+          const trail = origRaw.match(/\s*$/)[0];
+          const next = `${lead}${tx}${trail}`;
+          if (n.nodeValue !== next) n.nodeValue = next;
+          appliedTextMap.set(n, next);
         }
       }
-    } catch { /* keep original on timeout/offline */ }
-    finally { if (timer) clearTimeout(timer); }
-    return str;
+      for (const inp of placeholderEls) {
+        const orig = origPlaceholderMap.get(inp)?.trim();
+        const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+        if (tx && inp.getAttribute('placeholder') !== tx) inp.setAttribute('placeholder', tx);
+      }
+      for (const opt of optionEls) {
+        const orig = origOptionMap.get(opt)?.trim();
+        const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+        if (tx && opt.textContent !== tx) opt.textContent = tx;
+      }
+      for (const tEl of titleEls) {
+        const orig = origTitleMap.get(tEl)?.trim();
+        const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+        if (tx && tEl.getAttribute('title') !== tx) tEl.setAttribute('title', tx);
+      }
+    } finally {
+      txApplying = false;
+    }
   }
 
   async function applyFullPageTranslation(langCode, silent = false) {
     activeUiLang = langCode || 'en';
+    try { localStorage.setItem('briefready_ui_lang', activeUiLang); } catch { /* ignore */ }
     const myRun = ++txRunId;
     if (activeUiLang === 'en') {
       restoreEnglish();
@@ -155,26 +277,21 @@
     const iso = LANG_TO_ISO[activeUiLang] || 'en';
     if (iso === 'en') return;
 
-    const { textNodes, placeholderEls } = collectTranslatableNodes();
-    // Apply cached strings immediately (0ms!)
+    const startedAt = performance.now();
+    const { textNodes, placeholderEls, optionEls, titleEls } = collectTranslatableNodes();
     const missingSet = new Set();
-    for (const n of textNodes) {
-      const orig = origTextMap.get(n).trim();
-      const tx = txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`];
-      if (tx) {
-        const lead = origTextMap.get(n).match(/^\s*/)[0];
-        const trail = origTextMap.get(n).match(/\s*$/)[0];
-        n.nodeValue = `${lead}${tx}${trail}`;
-      } else {
-        missingSet.add(orig);
-      }
-    }
-    for (const inp of placeholderEls) {
-      const orig = origPlaceholderMap.get(inp).trim();
-      const tx = txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`];
-      if (tx) inp.setAttribute('placeholder', tx);
-      else missingSet.add(orig);
-    }
+    const collectMissing = (orig) => {
+      const k = (orig || '').trim();
+      if (!k || k.length < 2) return;
+      if (!txCache[`${activeUiLang}::${k}`] && !txCache[`${iso}::${k}`]) missingSet.add(k);
+    };
+    textNodes.forEach((n) => collectMissing(origTextMap.get(n)));
+    placeholderEls.forEach((inp) => collectMissing(origPlaceholderMap.get(inp)));
+    optionEls.forEach((opt) => collectMissing(origOptionMap.get(opt)));
+    titleEls.forEach((tEl) => collectMissing(origTitleMap.get(tEl)));
+
+    // Paint cached strings immediately (0ms!)
+    paintTranslatedNodes(iso, textNodes, placeholderEls, optionEls, titleEls);
 
     const toFetch = Array.from(missingSet);
     if (!toFetch.length) {
@@ -182,71 +299,63 @@
       return;
     }
     const targetName = LANG_TO_NAME[activeUiLang] || activeUiLang;
-    if (!silent) showTxBadge(`🌐 Translating full screen (${toFetch.length})...`);
+    if (!silent) showTxBadge(`🌐 Translating ${toFetch.length} strings (${targetName})...`);
 
     const cfg = studio()?.getApiConfig?.();
     const stillMissing = [];
-    // Fast path: batch-translate via Gemini backend (1 request per 80 strings — accurate for ALL 18 languages!)
-    if (cfg?.online && cfg.engineMode !== 'local') {
-      for (let i = 0; i < toFetch.length && myRun === txRunId; i += 80) {
-        const chunk = toFetch.slice(i, i + 80);
+    // Fast path: backend batch proxy powered strictly by dedicated translation APIs (GTX -> Lingva -> MyMemory).
+    // Never calls Gemini/LLMs. PII is masked locally before leaving the server!
+    if (cfg?.online) {
+      for (let i = 0; i < toFetch.length && myRun === txRunId; i += 350) {
+        const chunk = toFetch.slice(i, i + 350);
         try {
           const resp = await studio().apiFetch('/api/v1/translate/batch', {
             method: 'POST',
-            timeoutMs: 0,
-            body: { strings: chunk, target_language: targetName }
+            timeoutMs: 15000,
+            body: { strings: chunk, target_language: targetName, target_iso: iso, source_iso: 'auto', mode: 'fast' }
           });
           if (resp && !resp.fallback_used && Array.isArray(resp.translations) && resp.translations.length === chunk.length) {
-            chunk.forEach((s, idx) => { txCache[`${activeUiLang}::${s}`] = resp.translations[idx]; txCache[`${iso}::${s}`] = resp.translations[idx]; });
+            chunk.forEach((s, idx) => {
+              const tx = String(resp.translations[idx] || '').trim();
+              if (tx) {
+                txCache[`${activeUiLang}::${s}`] = tx;
+                if (activeUiLang !== 'odlish' && activeUiLang !== 'hinglish') txCache[`${iso}::${s}`] = tx;
+              }
+            });
           } else {
             stillMissing.push(...chunk);
           }
         } catch {
           stillMissing.push(...chunk);
         }
-        if (!silent && myRun === txRunId) showTxBadge(`🌐 Translating (${Math.min(i + 80, toFetch.length)}/${toFetch.length})...`);
       }
     } else {
       stillMissing.push(...toFetch);
     }
 
-    // Free keyless fallback via MyMemory API (for offline/local mode or uncached strings)
-    if (stillMissing.length && myRun === txRunId) {
-      let done = toFetch.length - stillMissing.length;
-      const concurrency = 6;
-      const queue = [...stillMissing];
-      const worker = async () => {
-        while (queue.length && myRun === txRunId) {
-          const s = queue.shift();
-          await fetchTranslation(s, iso);
-          done++;
-          if (!silent && myRun === txRunId && (done % 5 === 0 || done === toFetch.length)) {
-            showTxBadge(`🌐 Translating (${done}/${toFetch.length})...`);
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+    // Direct free keyless browser fallback — ONLY for non-private UI chrome (never leaks client PII!).
+    const chromeOnly = stillMissing.filter((s) => {
+      const matched = textNodes.find((n) => origTextMap.get(n)?.trim() === s);
+      if (matched) return !isPrivateNode(matched);
+      return true;
+    });
+    if (chromeOnly.length && myRun === txRunId) {
+      const batchMap = await fetchGtxBatchChromeOnly(chromeOnly, iso);
+      Object.entries(batchMap).forEach(([origS, tx]) => {
+        txCache[`${activeUiLang}::${origS}`] = tx;
+        txCache[`${iso}::${origS}`] = tx;
+      });
     }
     if (myRun !== txRunId) return;
     saveCache();
-
-    // Paint newly fetched translations across the entire screen
-    for (const n of textNodes) {
-      const origRaw = origTextMap.get(n);
-      const orig = origRaw?.trim();
-      const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
-      if (tx) {
-        const lead = origRaw.match(/^\s*/)[0];
-        const trail = origRaw.match(/\s*$/)[0];
-        n.nodeValue = `${lead}${tx}${trail}`;
-      }
+    paintTranslatedNodes(iso, textNodes, placeholderEls, optionEls, titleEls);
+    const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
+    if (!silent) {
+      showTxBadge(`✓ ${targetName} (${secs}s)`);
+      setTimeout(() => { if (myRun === txRunId) showTxBadge(''); }, 1800);
+    } else {
+      showTxBadge('');
     }
-    for (const inp of placeholderEls) {
-      const orig = origPlaceholderMap.get(inp)?.trim();
-      const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
-      if (tx) inp.setAttribute('placeholder', tx);
-    }
-    showTxBadge('');
   }
 
   // -------------------------------------------------------------------------
@@ -627,7 +736,9 @@
     const canUseGemini = Boolean(cfg?.online && cfg.engineMode !== 'local');
     const hasAiMcqs = Object.keys(es.aiMcqs || {}).length > 0;
     const curSig = buildOpenMcqSig(proj, openItems);
-    if (canUseGemini && !es.aiMcqLoading && es.aiMcqSig !== curSig && (proj.sourceText || '').trim().length > 15) {
+    const onMcqDesk = Boolean($('sec-4')?.classList.contains('is-active'));
+    // Only auto-trigger Gemini MCQs when the user is actually viewing MCQs & Shield (prevents wasted quota & stuck badges).
+    if (onMcqDesk && canUseGemini && !es.aiMcqLoading && es.aiMcqSig !== curSig && (proj.sourceText || '').trim().length > 15) {
       setTimeout(() => generateAiMcqs(proj, { manual: false }), 120);
     }
 
@@ -849,12 +960,30 @@
     });
   }
 
+  function installDomObserver() {
+    if (typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(() => {
+      if (txApplying || activeUiLang === 'en') return;
+      if (mutDebounce) clearTimeout(mutDebounce);
+      mutDebounce = setTimeout(() => {
+        if (activeUiLang !== 'en' && !txApplying) applyFullPageTranslation(activeUiLang, true);
+      }, 220);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  window.BriefReadyI18n = Object.freeze({
+    apply: (langCode, silent = false) => applyFullPageTranslation(langCode, silent),
+    getLang: () => activeUiLang
+  });
+
   window.addEventListener('briefready:ready', () => {
     const sel = $('ui-lang-select');
     sel?.addEventListener('change', (e) => {
       applyFullPageTranslation(e.target.value, false);
     });
     scheduleRenderAll();
+    installDomObserver();
     if (activeUiLang !== 'en') setTimeout(() => applyFullPageTranslation(activeUiLang, false), 150);
   });
   window.addEventListener('briefready:rendered', scheduleRenderAll);

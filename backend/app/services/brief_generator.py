@@ -155,9 +155,9 @@ def determine_draft_status(
         )
         if not has_open_p1 and can_approve:
             return DraftStatus.APPROVED.value
+    if current_draft_status in {DraftStatus.REJECTED.value, DraftStatus.CHANGES_REQUESTED.value} and not can_approve:
+        return current_draft_status
     has_unresolved = any(f.status != RequirementStatus.CONFIRMED.value for f in findings)
     if can_approve:
         return DraftStatus.READY_FOR_REVIEW.value
-    if has_unresolved:
-        return DraftStatus.PENDING_CLIENT_CLARIFICATION.value
-    return DraftStatus.PENDING_CLIENT_CLARIFICATION.value
+    return DraftStatus.PENDING_CLIENT_CLARIFICATION.value if has_unresolved else DraftStatus.READY_FOR_REVIEW.value

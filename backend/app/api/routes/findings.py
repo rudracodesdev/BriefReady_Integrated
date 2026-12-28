@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_api_key
+from app.api.deps import get_db, require_api_key, require_project_access
 from app.core.enums import FindingCategory, FindingOrigin, RequirementStatus
 from app.core.exceptions import ConflictError, NotFoundError
 from app.db.models import (
@@ -14,7 +14,6 @@ from app.db.models import (
     DeliverableItem,
     RequirementFinding,
     ScopeAlert,
-    SourceMessage,
 )
 from app.schemas.api import (
     AlertUpdateRequest,
@@ -31,7 +30,11 @@ from app.schemas.api import (
 from app.services.pipeline import get_project_or_404, refresh_after_human_edit
 from app.services.verifier import find_verified_span
 
-router = APIRouter(prefix="/api/v1/projects/{project_id}", tags=["Findings, Checklist & Questions"], dependencies=[Depends(require_api_key)])
+router = APIRouter(
+    prefix="/api/v1/projects/{project_id}",
+    tags=["Findings, Checklist & Questions"],
+    dependencies=[Depends(require_api_key), Depends(require_project_access)],
+)
 
 
 # ---------------------------------------------------------------------------
@@ -78,8 +81,8 @@ def update_finding(
 
     # Guardrail: missing-decision gaps cannot silently become confirmed without human confirmation notes or verified quote.
     if data.get("status") == RequirementStatus.CONFIRMED and finding.is_gap_detected:
-        has_quote = bool(data.get("evidence_quote") or finding.evidence_quote)
-        has_note = bool(data.get("human_notes") or finding.human_notes)
+        has_quote = bool((data.get("evidence_quote") or finding.evidence_quote or "").strip())
+        has_note = bool((data.get("human_notes") or finding.human_notes or "").strip())
         if not (has_quote or has_note):
             raise ConflictError(
                 "Missing items cannot be marked confirmed without a supporting quote or explicit human_notes documenting client confirmation.",

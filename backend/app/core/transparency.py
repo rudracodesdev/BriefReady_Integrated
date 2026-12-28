@@ -26,7 +26,7 @@ def build_ai_disclosure(
     fallback_used: bool,
     fallback_reason: str | None = None,
     pii_masked: bool = True,
-    gemini_model: str = "gemini-helium",
+    gemini_model: str = "gemini-3.5-flash-lite",
 ) -> Dict[str, Any]:
     is_gemini = engine_used.startswith("gemini")
     return {
@@ -42,13 +42,16 @@ def build_ai_disclosure(
 
 
 def get_transparency_metadata(settings: Settings) -> Dict[str, Any]:
+    from app.services.gemini_client import get_model_chain_status
+
     return {
         "product": "BriefReady",
         "team": "Team Kajazz",
         "version": "1.0.0",
-        "ai_provider": "Google Gemini API",
+        "ai_provider": "Google Gemini API (+ Gemma 4 fallback)",
         "gemini_configured": settings.gemini_configured,
         "gemini_model": settings.gemini_model,
+        "model_chain": get_model_chain_status(settings),
         "deterministic_fallback_available": True,
         "privacy_controls": {
             "default_mask_pii": settings.default_mask_pii,
