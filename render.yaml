@@ -1,0 +1,47 @@
+# Render Blueprint for BriefReady Backend (FastAPI)
+# Connect this repo in Render -> New -> Blueprint, or configure manually using these settings.
+services:
+  - type: web
+    name: briefready-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    plan: free
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: AUTO_CREATE_TABLES
+        value: "true"
+      - key: DEFAULT_MASK_PII
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_REQUESTS_PER_MINUTE
+        value: "40"
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-4-argon,gemini-4-neon,gemini-4-carbon,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "0"
+      # Set these in the Render Dashboard (never commit secret values):
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: PUBLIC_APP_BASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        value: "^https://([a-z0-9-]+\\.)*vercel\\.app$"
+      - key: API_ACCESS_TOKEN
+        value: ""

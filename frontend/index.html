@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* https://*; object-src 'none'; base-uri 'self';" />
+  <meta name="description" content="BriefReady turns unstructured client emails and chats into structured, reviewable project briefs with gap detection and client reply tracking." />
+  <meta property="og:title" content="BriefReady — 3D Requirement Clarification Studio" />
+  <meta property="og:description" content="Turn unclear client requests into structured, reviewable project briefs without guessing missing decisions." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0F1A'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23FF5533'/%3E%3C/svg%3E" />
+  <title>BriefReady — 3D Requirement Clarification Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./award-features.css" />
+</head>
+<body>
+  <div id="br-top-progress" class="br-top-progress" aria-hidden="true"></div>
+  <div id="br-live-loader" class="br-live-loader is-hidden" role="status" aria-live="polite" aria-atomic="true">
+    <div class="br-loader-card">
+      <div class="br-loader-spinner" aria-hidden="true"></div>
+      <div class="br-loader-content">
+        <div class="br-loader-title" id="br-loader-title">Working...</div>
+        <div class="br-loader-stage" id="br-loader-stage" data-no-translate="1">Preparing request...</div>
+        <div class="br-loader-meta">
+          <span id="br-loader-timer" data-no-translate="1">0s elapsed</span>
+          <span id="br-loader-hint">No artificial timeout — Gemini is finishing</span>
+        </div>
+      </div>
+      <button id="br-loader-cancel" type="button" class="btn btn-sm btn-danger is-hidden">Cancel</button>
+    </div>
+  </div>
+  <noscript>
+    <div class="noscript-box">
+      <h1>BriefReady requires JavaScript</h1>
+      <p>Please enable JavaScript in your browser to use the BriefReady requirement analysis workspace.</p>
+    </div>
+  </noscript>
+
+  <!-- Full-Screen 3D Office Canvas -->
+  <canvas id="office-canvas" role="img" aria-label="Interactive 3D BriefReady studio with dedicated desks for Intake, Live Call, Evidence Audit, Risks and Graph, Project Brief, and MCQs and Shield."></canvas>
+
+  <!-- Live 3D-to-UI Tether Line connecting the active 3D desk to the floating workspace -->
+  <svg id="desk-tether" aria-hidden="true">
+    <line id="tether-line" x1="0" y1="0" x2="0" y2="0" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 5" />
+    <circle id="tether-dot" cx="0" cy="0" r="5" fill="var(--accent)" />
+  </svg>
+
+  <!-- Offline / 2D Fallback -->
+  <div id="webgl-fallback" role="region" aria-label="2D Studio Fallback">
+    <div class="card fallback-card">
+      <div class="sub-title fallback-title">2D Studio Mode</div>
+      <p id="webgl-fallback-msg" class="muted-copy fallback-copy">
+        3D view could not be loaded. Every BriefReady workspace remains fully usable above.
+      </p>
+      <button id="fallback-open-btn" type="button" class="btn btn-accent">Open Intake</button>
+    </div>
+  </div>
+
+  <div id="desk-tooltip" role="status" aria-hidden="true"></div>
+
+  <!-- Top Command Bar: Project Tabs on Top + 5-Step Navbar -->
+  <header id="top-hud" class="hud-surface">
+    <div id="project-tabs" role="tablist" aria-label="Open Client Projects"></div>
+
+    <div class="hud-top-row">
+      <button id="brand-home-btn" type="button" class="hud-brand" title="Open BriefReady Overview">
+        <span class="hud-dot" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">BriefReady</div>
+          <div id="hud-clarity" class="brand-sub">Needs Clarification</div>
+        </div>
+        <span id="hud-grounding-pill" class="br-hud-pill hide-sm" title="Live Anti-Hallucination Grounding Score">100% GROUNDED</span>
+        <span class="sr-only" id="shift-label">DARK STUDIO</span>
+        <span class="sr-only" id="hud-verified" data-no-translate="1">0</span>
+        <span class="sr-only" id="hud-hazards" data-no-translate="1">0</span>
+        <span class="sr-only" id="hud-desks" data-no-translate="1">0/5 · 6D</span>
+      </button>
+
+      <nav id="bottom-dock" aria-label="BriefReady Workspaces">
+        <button type="button" class="dock-btn" data-st="0">
+          <span>INTAKE</span>
+          <span class="stamp stamp-accent" id="dock-st-0">START HERE</span>
+        </button>
+        <button type="button" class="dock-btn" data-st="5">
+          <span id="dock-lbl-5">LIVE CALL</span>
+          <span class="stamp stamp-ink" id="dock-st-5">READY</span>
+        </button>
+        <button type="button" class="dock-btn" data-st="1">
+          <span>EVIDENCE AUDIT</span>
+          <span class="stamp stamp-ink" id="dock-st-1">WAITING</span>
+        </button>
+        <button type="button" class="dock-btn" data-st="2">
+          <span>RISKS &amp; GRAPH</span>
+          <span class="stamp stamp-ink" id="dock-st-2">WAITING</span>
+        </button>
+        <button type="button" class="dock-btn" data-st="3">
+          <span>PROJECT BRIEF</span>
+          <span class="stamp stamp-ink" id="dock-st-3">WAITING</span>
+        </button>
+        <button type="button" class="dock-btn" data-st="4">
+          <span id="dock-lbl-4">MCQS &amp; SHIELD</span>
+          <span class="stamp stamp-ink" id="dock-st-4">WAITING</span>
+        </button>
+      </nav>
+
+      <div class="hud-actions">
+        <select id="ui-lang-select" class="br-lang-select" aria-label="Interface and export language" title="Switch UI and client copy language (18 Indian and Global languages)">
+          <option value="en">🌐 English</option>
+          <option value="or">ଓଡ଼ିଆ (Odia)</option>
+          <option value="odlish">Odlish (Odia+EN)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="hinglish">Hinglish (HI+EN)</option>
+          <option value="bn">বাংলা (Bengali)</option>
+          <option value="as">অসমীয়া (Assamese)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="mr">मराठी (Marathi)</option>
+          <option value="gu">ગુજરાતી (Gujarati)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="ml">മലയാളം (Malayalam)</option>
+          <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+          <option value="ur">اردو (Urdu · RTL)</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+        </select>
+        <div class="br-tools-wrap">
+          <button id="tools-menu-btn" type="button" class="btn btn-sm btn-violet" aria-expanded="false" aria-controls="tools-menu-pop">Tools ▾</button>
+          <div id="tools-menu-pop" class="br-tools-pop is-hidden" role="menu">
+            <button id="tour-start-btn" type="button" class="btn btn-sm btn-emerald" title="Optional 60-second guided tour">▶ Optional Tour</button>
+            <button id="judge-mode-btn" type="button" class="btn btn-sm btn-amber" title="Optional Examples & Stress-Test">🧪 Examples</button>
+            <button id="cmdk-btn" type="button" class="btn btn-sm btn-subtle" title="Command Palette (Ctrl+K)">⌘K Palette</button>
+            <button id="all-projects-btn" type="button" class="btn btn-sm btn-violet">All Projects</button>
+            <button id="api-status-btn" type="button" class="btn btn-sm" title="Configure Backend API Connection">API: LOCAL</button>
+            <button id="persist-btn" type="button" class="btn btn-sm btn-sky" aria-pressed="false">Auto-Save: OFF</button>
+            <button id="guide-btn" type="button" class="btn btn-sm btn-amber">Guide</button>
+          </div>
+        </div>
+        <button id="auth-nav-btn" type="button" class="btn btn-sm btn-accent" title="Optional sign in or 1-click Demo Builder / Demo Client">🔑 Sign In / Demo</button>
+        <button id="theme-btn" type="button" class="btn btn-icon" aria-label="Switch to Light mode" title="Switch Light / Dark mode">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="error-banner" role="alert">
+    <span id="error-banner-text"></span>
+    <button id="banner-undo-btn" type="button" class="btn btn-sm is-hidden">Undo</button>
+    <button id="banner-close-btn" type="button" class="btn btn-sm" aria-label="Dismiss notice">×</button>
+  </div>
+
+  <div id="cam-hint" class="hud-surface">SCROLL: NEXT / PREV DESK · DRAG: ORBIT 3D · CTRL+SCROLL: ZOOM</div>
+
+  <!-- Stylized Floating Hero Section (Visible when no desk is open) -->
+  <section id="hero-stage" class="hero-stage" aria-label="BriefReady Overview">
+    <div class="hero-pill">REQUIREMENT CLARIFICATION STUDIO</div>
+    <h1 class="hero-wordmark" aria-label="BriefReady">
+      <span class="hero-brief">BRIEF</span><span class="hero-ready">READY</span>
+    </h1>
+    <p class="hero-desc">
+      Turn messy client emails &amp; chats into structured, reviewable project briefs—spot missing decisions before you quote or build.
+    </p>
+    <div class="btn-group justify-center">
+      <button id="hero-start-btn" type="button" class="btn btn-accent">Start Blank Brief →</button>
+      <button id="hero-client-btn" type="button" class="btn btn-sky">👤 Client: Check If My Brief Is Complete</button>
+      <button id="hero-demo-btn" type="button" class="btn btn-violet">Try Optional Example</button>
+      <button id="hero-tour-btn" type="button" class="btn btn-emerald">▶ Optional Tour</button>
+      <button id="hero-judge-btn" type="button" class="btn btn-amber">🧪 Examples &amp; Benchmark</button>
+    </div>
+    <div class="br-hero-trust">
+      <span class="br-trust-chip">✓ 100% Grounded Quotes</span>
+      <span class="br-trust-chip">🌐 18 Indian &amp; Global Languages</span>
+      <span class="br-trust-chip">🛡 Local PII Shield</span>
+      <span class="br-trust-chip">🔒 Zero-Login Sign-Off</span>
+    </div>
+    <div id="hero-demo-strip" class="br-demo-strip" aria-label="Optional demo accounts">
+      <div class="br-demo-cred">
+        <strong>Optional Demo Accounts (No Login Required):</strong>
+        <span>Builder: <code>builder@briefready.demo</code> / <code>Demo@1234</code></span>
+        <span>Client: <code>client@briefready.demo</code> / <code>Demo@1234</code></span>
+      </div>
+      <div class="btn-group justify-center">
+        <button id="hero-demo-builder-btn" type="button" class="btn btn-sm btn-emerald">⚡ 1-Click Demo Builder</button>
+        <button id="hero-demo-client-btn" type="button" class="btn btn-sm btn-sky">⚡ 1-Click Demo Client</button>
+        <button id="hero-open-auth-btn" type="button" class="btn btn-sm btn-subtle">Sign In / Sign Up</button>
+      </div>
+    </div>
+    <div class="hero-scroll-cue">
+      <span class="scroll-mouse" aria-hidden="true"></span>
+      <span>SCROLL DOWN TO OPEN INTAKE · SWITCH WORKSPACES ANYTIME</span>
+    </div>
+  </section>
+
+  <!-- Slide-Over Desk Workspace -->
+  <aside id="desk-drawer" class="hud-surface" aria-label="Active Workspace">
+    <div class="drawer-head">
+      <div>
+        <div id="drawer-kicker" class="mono-label accent-text">CLIENT INTAKE</div>
+        <h2 id="drawer-title" class="panel-title">Intake &amp; Sources</h2>
+        <div id="drawer-hint-bar" class="br-hint-bar">Paste a client message or pick a 1-click Stress-Test sample, then press Analyze Now (Ctrl+Enter).</div>
+      </div>
+      <div class="btn-group no-print">
+        <button id="drawer-prev-btn" type="button" class="btn btn-sky btn-sm" aria-label="Previous desk">← Prev</button>
+        <button id="drawer-next-btn" type="button" class="btn btn-accent btn-sm" aria-label="Next desk">Next →</button>
+      </div>
+    </div>
+
+    <div class="drawer-body">
+      <section id="sec-0" class="drawer-section is-active">
+        <div class="grid-2">
+          <div class="card stack">
+            <div id="role-mode-bar" class="br-role-bar">
+              <div class="btn-group" role="group" aria-label="Role perspective">
+                <button type="button" class="btn btn-sm btn-accent role-btn" data-role="freelancer" aria-pressed="true">Freelancer: Review Client</button>
+                <button type="button" class="btn btn-sm btn-subtle role-btn" data-role="client" aria-pressed="false">Client: Self-Check My Brief</button>
+              </div>
+              <select id="intake-project-type" class="br-inline-select" aria-label="Project type">
+                <option value="auto">Type: Auto-detect</option>
+                <option value="website">Website</option>
+                <option value="webapp">Web App / Booking</option>
+                <option value="ecommerce">E-Commerce Store</option>
+                <option value="mobile">Mobile App</option>
+                <option value="ui_ux">UI/UX Design</option>
+                <option value="video_editing">Video Editing</option>
+                <option value="content">Content / Copy</option>
+                <option value="ai_automation">AI / Automation</option>
+              </select>
+            </div>
+            <div>
+              <div class="row-between mb-4">
+                <label for="source-input" class="mono-label field-label mb-0">PASTE CLIENT MESSAGE</label>
+                <div class="btn-group">
+                  <span id="intake-char-counter" class="mono-copy" data-no-translate="1">0 / 15,000</span>
+                  <button id="paste-clip-btn" type="button" class="btn btn-sm btn-subtle" title="Paste from clipboard">Paste</button>
+                </div>
+              </div>
+              <textarea id="source-input" rows="8" maxlength="15000" placeholder="Paste any client email, WhatsApp chat, or brief here (English, Hindi, Hinglish, Spanish, French, German)..."></textarea>
+            </div>
+            <div class="row-between gap-8">
+              <div class="btn-group" role="group" aria-label="Analysis engine">
+                <button type="button" class="btn btn-sm engine-btn" data-engine="gemini" aria-pressed="true" title="Use Gemini AI model chain">✨ Gemini AI</button>
+                <button type="button" class="btn btn-sm engine-btn" data-engine="local" aria-pressed="false" title="Use instant deterministic local rules">⚡ Local Rules</button>
+              </div>
+              <span id="engine-mode-hint" class="mono-copy">Gemini-only · No timeout</span>
+            </div>
+            <div class="row-between gap-8">
+              <div class="btn-group">
+                <button id="clean-chat-btn" type="button" class="btn btn-sm btn-violet" title="Strip WhatsApp/Slack timestamps & noise while keeping speakers">🧹 Clean Chat</button>
+                <button id="voice-dictate-btn" type="button" class="btn btn-sm btn-amber" title="Dictate a client note via browser microphone">🎙 Dictate</button>
+                <button id="redact-pii-btn" type="button" class="btn btn-sm btn-sky" title="Masks emails, phones, names, companies, cards & secrets locally">🛡 Privacy Shield</button>
+                <button id="restore-pii-btn" type="button" class="btn btn-sm is-hidden">Restore</button>
+              </div>
+              <div class="btn-group">
+                <button id="clear-draft-btn" type="button" class="btn btn-sm btn-danger">Clear</button>
+                <button id="analyze-btn" type="button" class="btn btn-accent">Analyze Now →</button>
+              </div>
+            </div>
+            <div id="intake-smart-bar" class="br-smart-bar is-hidden"></div>
+            <div id="audio-player-panel" class="br-audio-panel is-hidden"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="mono-label">OPTIONAL EXAMPLES (TRY 1-CLICK)</div>
+            <div class="add-row">
+              <select id="examples-dropdown" aria-label="Choose an optional example brief">
+                <option value="">Choose an optional example...</option>
+              </select>
+              <button id="examples-load-btn" type="button" class="btn btn-sm btn-violet">Load</button>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn-sm btn-subtle sample-btn" data-sample="proposal">Vague Chat</button>
+              <button type="button" class="btn btn-sm btn-subtle sample-btn" data-sample="medium">Bakery (Fake PII)</button>
+              <button type="button" class="btn btn-sm btn-subtle sample-btn" data-sample="detailed">Detailed Brief</button>
+            </div>
+            <div class="card-sub mono-copy">
+              Switch between <strong>Gemini AI</strong> (latest free model chain, saved to TiDB Cloud) and <strong>Local Rules</strong> (instant deterministic mode). Unstated items always stay <strong>TO BE CONFIRMED</strong>.
+            </div>
+          </div>
+          <div class="card stack round3-tools">
+            <div class="mono-label accent-text">MULTIMODAL INTAKE · MULTI-SOURCE · LOCALIZE</div>
+            <div id="dropzone-intake" class="br-dropzone" tabindex="0" role="button" aria-label="Upload PDF, DOCX, TXT, MD, image, or audio file">
+              <div class="br-dz-title">Drop PDF, DOCX, TXT/MD, Screenshot, or Voice Note</div>
+              <div class="mono-copy">Up to 15 MB · Local DOCX/PDF fallback · Spatial Image Pinning · Timestamped Audio</div>
+              <input id="round3-file" type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a,.ogg,.flac" multiple />
+            </div>
+            <div class="btn-group">
+              <button id="round3-extract" type="button" class="btn btn-sm btn-sky">Extract &amp; Add Source</button>
+              <button id="add-paste-source-btn" type="button" class="btn btn-sm btn-subtle">+ Add Text as Source</button>
+            </div>
+            <div id="sources-thread-panel" class="stack is-hidden"></div>
+            <div id="wireframe-pin-panel" class="stack is-hidden"></div>
+            <div class="grid-2">
+              <div><label class="field-label" for="round3-builder-language">BRIEF LANGUAGE</label><input id="round3-builder-language" value="English" /></div>
+              <div><label class="field-label" for="round3-client-language">CLIENT LANGUAGE (OPTIONAL)</label><input id="round3-client-language" placeholder="Auto-detect" /></div>
+            </div>
+            <button id="round3-localize" type="button" class="btn btn-violet">Translate &amp; Localize Brief</button>
+            <div id="round3-result" class="card-sub" aria-live="polite">Extracted text, spatial pins, and localization cards appear here.</div>
+          </div>
+          <div id="judge-stress-panel" class="card stack br-stress-panel"></div>
+        </div>
+      </section>
+
+      <section id="sec-1" class="drawer-section">
+        <div id="client-selfcheck-report" class="card stack is-hidden"></div>
+        <div id="desk2-kpi-strip" class="br-kpi-strip"></div>
+        <div id="desk2-mcq-callout" class="br-mcq-callout is-hidden"></div>
+        <div class="grid-2">
+          <div class="stack">
+            <div class="card score-card">
+              <div class="score-left">
+                <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true" class="score-ring">
+                  <circle cx="26" cy="26" r="21" fill="none" stroke="var(--border)" stroke-width="5"></circle>
+                  <circle id="audit-ring-fill" cx="26" cy="26" r="21" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="132" stroke-dashoffset="132" stroke-linecap="round"></circle>
+                </svg>
+                <div>
+                  <div id="audit-score-label" class="mono-label">CORE FIELDS CONFIRMED</div>
+                  <div id="audit-score" class="score-val">0/7 Confirmed</div>
+                </div>
+              </div>
+              <span id="audit-risk-badge" class="stamp stamp-miss">Needs Clarification</span>
+            </div>
+
+            <div class="card">
+              <div class="row-between mb-6">
+                <div class="mono-label field-label mb-0">ORIGINAL MESSAGE (BIDIRECTIONAL)</div>
+                <div class="btn-group">
+                  <button id="view-raw-btn" type="button" class="btn btn-sm btn-accent" aria-pressed="true">Inline Highlight</button>
+                  <button id="view-bubbles-btn" type="button" class="btn btn-sm btn-subtle" aria-pressed="false">Chat Bubbles</button>
+                </div>
+              </div>
+              <div id="audit-source-hl" class="source-highlight"></div>
+              <div id="audit-chat-bubbles" class="br-chat-bubbles is-hidden"></div>
+            </div>
+            <div id="desk2-dates-panel" class="card stack is-hidden"></div>
+            <div id="desk2-readers-panel" class="card stack is-hidden"></div>
+            <div id="desk2-trust-panel" class="card stack"></div>
+          </div>
+
+          <div class="stack">
+            <div class="row-between gap-6">
+              <input id="audit-search-input" class="audit-ctl-input" type="text" placeholder="Search findings, quotes..." />
+              <select id="audit-cat-filter" class="audit-ctl-select" aria-label="Filter by category">
+                <option value="all">All categories</option>
+                <option value="DELIVERABLE">Deliverable</option>
+                <option value="PAGES_SCOPE">Pages &amp; Scope</option>
+                <option value="FEATURES">Features</option>
+                <option value="DEADLINE">Deadline</option>
+                <option value="BUDGET">Budget</option>
+                <option value="CONTENT_OWNER">Content Owner</option>
+                <option value="DEFINITION_OF_DONE">Definition of Done</option>
+                <option value="VAGUE_WORD">Vague Language</option>
+              </select>
+            </div>
+            <div class="row-between">
+              <div id="audit-filters" class="filter-bar" role="group" aria-label="Filter findings">
+                <button type="button" class="stamp stamp-ink filter-btn" data-filter="all" aria-pressed="true">ALL</button>
+                <button type="button" class="stamp stamp-conf filter-btn" data-filter="confirmed" aria-pressed="false">CONFIRMED</button>
+                <button type="button" class="stamp stamp-unc filter-btn" data-filter="unclear" aria-pressed="false">UNCLEAR</button>
+                <button type="button" class="stamp stamp-miss filter-btn" data-filter="missing" aria-pressed="false">MISSING</button>
+              </div>
+              <button id="to-desk-3-btn" type="button" class="btn btn-accent">Next: Check Risks →</button>
+            </div>
+            <div id="audit-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="sec-2" class="drawer-section">
+        <div class="card row-between desk3-head">
+          <div>
+            <div class="mono-label accent-text">RISK &amp; AMBIGUITY RADAR</div>
+            <span class="sub-title mb-0">Tap any card to compare Client vs. Builder</span>
+          </div>
+          <div class="btn-group">
+            <span id="desk3-risk-pill" class="stamp stamp-ink">0 RISKS</span>
+            <button id="flip-all-btn" type="button" class="btn btn-amber">Flip All Cards</button>
+            <button id="to-desk-4-btn" type="button" class="btn btn-accent">Next: Project Brief →</button>
+          </div>
+        </div>
+
+        <div id="desk3-alerts-box" class="card stack is-hidden"></div>
+        <div id="desk3-dep-graph" class="card stack"></div>
+        <div id="desk3-like-x-box" class="stack"></div>
+        <div id="desk3-intelligence-box" class="stack"></div>
+        <div id="mirror-list" class="grid-2"></div>
+      </section>
+
+      <section id="sec-3" class="drawer-section">
+        <div id="desk4-mcq-callout" class="br-mcq-callout is-hidden"></div>
+        <div id="signoff-banner" class="card row-between"></div>
+        <div id="backend-signoff-bar" class="card-sub row-between is-hidden"></div>
+        <div id="desk4-boundary-banner" class="br-boundary-banner">
+          <div class="btn-group">
+            <span class="stamp stamp-conf">STRICT BRIEF · 100% QUOTED</span>
+            <div class="btn-group" role="group" aria-label="Brief perspective">
+              <button id="brief-internal-btn" type="button" class="btn btn-sm btn-accent" aria-pressed="true">Internal Edit</button>
+              <button id="brief-client-btn" type="button" class="btn btn-sm btn-subtle" aria-pressed="false">Client View</button>
+            </div>
+          </div>
+          <div class="btn-group no-print">
+            <button id="copy-strict-md-btn" type="button" class="btn btn-sm btn-sky">Copy Strict .md</button>
+            <button id="open-share-link-btn" type="button" class="btn btn-sm btn-emerald">🔗 Share Approval Link</button>
+            <button id="download-pdf-btn" type="button" class="btn btn-sm btn-amber">⬇ PDF Sign-Off</button>
+          </div>
+        </div>
+        <div id="desk4-client-preview" class="card stack is-hidden"></div>
+        <div id="desk4-fx-bar" class="br-fx-bar is-hidden"></div>
+        <div id="desk4-included-matrix" class="card stack"></div>
+        <div id="desk4-md-editor-panel" class="card stack"></div>
+        <div id="desk4-sitemap-panel" class="card stack"></div>
+
+        <div class="grid-2 br-strict-advisory-grid">
+          <div class="card stack br-strict-zone">
+            <div class="sub-title mb-0">Strict Brief Fields (Factual Only)</div>
+            <div id="brief-fields" class="stack"></div>
+            <div id="out-of-scope-panel" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="row-between gap-6">
+              <div>
+                <div class="sub-title mb-0">Deliverables Checklist</div>
+                <div id="checklist-progress" class="mono-label">0/0 done</div>
+              </div>
+              <button id="to-desk-5-btn" type="button" class="btn btn-accent no-print">Next: Send Questions →</button>
+            </div>
+            <div id="checklist-box" class="stack"></div>
+            <div class="add-row no-print">
+              <label for="new-ck-input" class="sr-only">Add custom deliverable</label>
+              <input id="new-ck-input" type="text" placeholder="Add custom deliverable..." />
+              <button id="add-ck-btn" type="button" class="btn btn-emerald">+ Add</button>
+            </div>
+            <div id="dod-builder-panel" class="stack"></div>
+          </div>
+        </div>
+        <div id="milestones-draft-panel" class="card stack"></div>
+        <div id="advisory-sandbox-panel" class="br-advisory-zone stack"></div>
+      </section>
+
+      <section id="sec-4" class="drawer-section">
+        <div class="grid-2 desk5-grid">
+          <div class="card stack desk5-card">
+            <div class="row-between desk5-toolbar">
+              <div class="sub-title mb-0">Interactive MCQ Q&amp;A &amp; Export</div>
+              <div class="btn-group" role="group" aria-label="Message format">
+                <button type="button" class="btn btn-sm fmt-btn" data-fmt="email" aria-pressed="true">Email</button>
+                <button type="button" class="btn btn-sm fmt-btn" data-fmt="whatsapp" aria-pressed="false">WhatsApp</button>
+                <button type="button" class="btn btn-sm fmt-btn" data-fmt="slack" aria-pressed="false">Slack</button>
+              </div>
+            </div>
+            <div id="interactive-mcq-panel" class="stack"></div>
+            <div id="mcq-toggle-row" class="br-mcq-bar"></div>
+            <details id="questions-preview-details" class="br-collapsible-preview">
+              <summary class="mono-label">View Copyable Message Text (Email / WhatsApp / Slack)</summary>
+              <pre id="questions-pre" class="questions-box" data-no-translate="1"></pre>
+            </details>
+            <div id="backend-questions-list" class="stack is-hidden"></div>
+            <div class="desk5-actions no-print">
+              <button id="copy-questions-btn" type="button" class="btn btn-emerald btn-sm">Copy Questions</button>
+              <button id="copy-md-btn" type="button" class="btn btn-sky btn-sm">Copy Brief</button>
+              <button id="download-md-btn" type="button" class="btn btn-sky btn-sm">Download .md</button>
+              <button id="download-json-btn" type="button" class="btn btn-violet btn-sm">Save JSON</button>
+              <button id="print-btn" type="button" class="btn btn-amber btn-sm">Print / PDF</button>
+              <button id="desk5-history-btn" type="button" class="btn btn-subtle btn-sm">Version History</button>
+              <button id="desk5-share-btn" type="button" class="btn btn-emerald btn-sm">Share Client Page</button>
+              <button id="copy-client-pack-btn" type="button" class="btn btn-violet btn-sm">Copy Client Pack</button>
+              <button id="listen-questions-btn" type="button" class="btn btn-amber btn-sm" title="Read client questions aloud via browser voice">🔊 Listen</button>
+            </div>
+          </div>
+
+          <div class="card stack accent-border desk5-card">
+            <div class="row-between desk5-toolbar">
+              <div class="sub-title mb-0">Log Client Reply</div>
+              <div class="btn-group">
+                <button id="sim-reply-btn" type="button" class="btn btn-subtle btn-sm">Sample Reply</button>
+                <button id="undo-reply-btn" type="button" class="btn btn-danger btn-sm" disabled>Undo</button>
+              </div>
+            </div>
+            <label for="reply-input" class="sr-only">Client reply text</label>
+            <textarea id="reply-input" rows="5" maxlength="15000" placeholder="Paste client's reply here — it will append to your request and re-audit quotes..."></textarea>
+            <button id="apply-reply-btn" type="button" class="btn btn-emerald desk5-primary-btn">Apply Reply &amp; Check Scope →</button>
+            <div id="conflicts-box" class="is-hidden"></div>
+            <div id="scope-alert-box" class="is-hidden"></div>
+            <div id="backend-alerts-box" class="stack is-hidden"></div>
+            <div id="reply-diff" class="card-sub mono-copy">No reply applied yet.</div>
+            <div id="readiness-sparkline-box" class="stack"></div>
+          </div>
+        </div>
+
+        <div id="change-request-panel" class="card stack br-shield-panel"></div>
+        <div id="proposed-change-panel" class="card stack"></div>
+        <div id="reply-check-panel" class="card stack br-reply-check-panel"></div>
+
+        <div class="card stack round3-negotiation br-advisory-zone">
+          <div class="row-between">
+            <div class="mono-label unc-text">ADVISORY SANDBOX · SCOPE NEGOTIATION COPILOT</div>
+            <span class="stamp stamp-unc">NOT IN STRICT BRIEF</span>
+          </div>
+          <div id="copilot-chips" class="btn-group"></div>
+          <label class="field-label" for="round3-chat-message">ASK ABOUT SCOPE, DEADLINE, BUDGET OR A CLIENT REPLY</label>
+          <textarea id="round3-chat-message" rows="3" placeholder="How does this new request affect my deadline?"></textarea>
+          <button id="round3-chat-send" type="button" class="btn btn-accent">Ask Negotiation Copilot</button>
+          <div id="copilot-history" class="stack"></div>
+          <div id="round3-chat-result" class="card-sub" aria-live="polite">Persistent advisory guidance grounded in your current project context.</div>
+        </div>
+      </section>
+
+      <section id="sec-5" class="drawer-section">
+        <div id="live-call-panel" class="card stack"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Modals -->
+  <div id="welcome-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <div>
+          <span class="stamp stamp-accent">BRIEFREADY // 3D STUDIO</span>
+          <h1 id="welcome-title" class="modal-title">Turn messy client messages into clear, reviewable project briefs.</h1>
+        </div>
+        <button id="welcome-skip-btn" type="button" class="btn">Skip [X]</button>
+      </div>
+      <p class="muted-copy">Each desk in the 3D office handles one step so you never guess missing requirements before quoting or building.</p>
+      <div class="welcome-steps">
+        <div class="card-sub">
+          <div class="mono-label accent-text">INTAKE &amp; LIVE CALL</div>
+          <div class="step-name">Capture Requests</div>
+          <p class="muted-copy">Paste emails/chats, upload files, or capture live meeting notes.</p>
+        </div>
+        <div class="card-sub">
+          <div class="mono-label unc-text">AUDIT &amp; RISKS</div>
+          <div class="step-name">Verify &amp; Spot Gaps</div>
+          <p class="muted-copy">Check grounded quotes, vague terms, and dependency blockers.</p>
+        </div>
+        <div class="card-sub">
+          <div class="mono-label conf-text">BRIEF &amp; SHIELD</div>
+          <div class="step-name">Confirm &amp; Protect</div>
+          <p class="muted-copy">Answer MCQs, share sign-off links, and catch scope creep.</p>
+        </div>
+      </div>
+      <div id="welcome-transparency" class="card-sub mono-copy is-hidden"></div>
+      <div class="modal-actions">
+        <button id="welcome-own-btn" type="button" class="btn">Paste My Own Message</button>
+        <button id="welcome-demo-btn" type="button" class="btn btn-accent">Try Live Example (1-Click) →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="proj-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title">
+    <div class="modal-card modal-sm">
+      <div>
+        <div id="proj-modal-kicker" class="mono-label accent-text">NEW PROJECT TAB</div>
+        <h2 id="proj-modal-title" class="modal-title">Create New Project</h2>
+      </div>
+      <div>
+        <label for="proj-modal-input" class="mono-label field-label">PROJECT NAME</label>
+        <input id="proj-modal-input" type="text" maxlength="80" placeholder="e.g., Acme Corp — SaaS Landing Page" />
+      </div>
+      <div>
+        <label for="proj-modal-cat" class="mono-label field-label">PROJECT CATEGORY</label>
+        <select id="proj-modal-cat"></select>
+      </div>
+      <div class="modal-actions">
+        <button id="proj-modal-cancel" type="button" class="btn">Cancel</button>
+        <button id="proj-modal-save" type="button" class="btn btn-accent">Save Project</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="all-projects-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="all-projects-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <div>
+          <div class="mono-label accent-text">WORKSPACE DIRECTORY</div>
+          <h2 id="all-projects-title" class="modal-title">All Client Projects</h2>
+        </div>
+        <div class="btn-group">
+          <button id="all-proj-new-btn" type="button" class="btn btn-accent btn-sm">+ New Project</button>
+          <button id="all-proj-close-btn" type="button" class="btn btn-sm">✕</button>
+        </div>
+      </div>
+      <div id="all-projects-list" class="stack modal-scroll-52"></div>
+      <div class="row-between modal-footer-sep">
+        <span class="mono-copy">Click any project to open it in the studio.</span>
+        <button id="reset-btn" type="button" class="btn btn-danger btn-sm">Reset Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="api-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="mono-label accent-text">BACKEND CONNECTION</div>
+      <h2 id="api-modal-title" class="modal-title">Connect BriefReady Backend</h2>
+      <div class="stack">
+        <label for="api-base-input" class="mono-label">API BASE URL</label>
+        <input id="api-base-input" type="text" placeholder="http://127.0.0.1:8000" />
+        <label for="api-key-input" class="mono-label">X-API-KEY (OPTIONAL)</label>
+        <input id="api-key-input" type="text" placeholder="Leave blank if API auth is disabled" />
+        <div id="api-modal-status" class="card-sub mono-copy">Status: Checking...</div>
+      </div>
+      <div class="modal-actions">
+        <button id="api-modal-cancel" type="button" class="btn">Close</button>
+        <button id="api-modal-save" type="button" class="btn btn-emerald">Test &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="versions-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="versions-modal-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <div>
+          <div class="mono-label accent-text">IMMUTABLE SNAPSHOTS</div>
+          <h2 id="versions-modal-title" class="modal-title">Version History &amp; Diff</h2>
+        </div>
+        <button id="versions-modal-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div class="row-between gap-10">
+        <div class="flex-1">
+          <label for="diff-from-sel" class="mono-label">FROM VERSION</label>
+          <select id="diff-from-sel"></select>
+        </div>
+        <div class="flex-1">
+          <label for="diff-to-sel" class="mono-label">TO VERSION</label>
+          <select id="diff-to-sel"></select>
+        </div>
+        <button id="diff-compare-btn" type="button" class="btn btn-sky btn-sm self-end">Compare</button>
+      </div>
+      <div id="versions-diff-box" class="card-sub mono-copy modal-scroll-22">Select two versions to compare changes.</div>
+      <div id="versions-list" class="stack modal-scroll-28"></div>
+    </div>
+  </div>
+
+  <div id="rules-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <div>
+          <div class="mono-label accent-text">GOVERNANCE &amp; SIGN-OFF</div>
+          <h2 id="rules-modal-title" class="modal-title">Review Rules &amp; Approval Audit</h2>
+        </div>
+        <button id="rules-modal-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div id="rules-form" class="stack modal-scroll-30"></div>
+      <div class="row-between">
+        <span class="mono-label">APPROVAL AUDIT HISTORY</span>
+        <button id="rules-save-btn" type="button" class="btn btn-emerald btn-sm">Save Custom Rules</button>
+      </div>
+      <div id="approvals-history-list" class="stack modal-scroll-22"></div>
+    </div>
+  </div>
+
+  <div id="confirm-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card modal-sm">
+      <h2 id="confirm-modal-title" class="modal-title">Confirm Action</h2>
+      <p id="confirm-modal-msg" class="muted-copy"></p>
+      <div class="modal-actions">
+        <button id="confirm-modal-cancel" type="button" class="btn">Cancel</button>
+        <button id="confirm-modal-ok" type="button" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cmdk-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cmdk-title">
+    <div class="modal-card modal-sm">
+      <div class="row-between">
+        <h2 id="cmdk-title" class="modal-title">Command Palette</h2>
+        <button id="cmdk-close" type="button" class="btn btn-sm">Esc</button>
+      </div>
+      <input id="cmdk-input" type="text" placeholder="Type a command, desk, stress-test, or export..." autocomplete="off" />
+      <div id="cmdk-list" class="stack br-cmdk-list"></div>
+    </div>
+  </div>
+
+  <div id="share-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <div>
+          <div class="mono-label conf-text">ZERO-LOGIN CLIENT APPROVAL PORTAL</div>
+          <h2 id="share-modal-title" class="modal-title">Share &amp; Lock Brief</h2>
+        </div>
+        <button id="share-modal-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div id="share-modal-body" class="stack"></div>
+    </div>
+  </div>
+
+  <div id="br-input-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="br-input-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="row-between">
+        <h2 id="br-input-modal-title" class="modal-title">Edit Value</h2>
+        <button id="br-input-modal-close" type="button" class="btn btn-sm">✕</button>
+      </div>
+      <div id="br-input-modal-fields" class="stack"></div>
+      <div class="modal-actions">
+        <button id="br-input-modal-cancel" type="button" class="btn">Cancel</button>
+        <button id="br-input-modal-ok" type="button" class="btn btn-accent">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auth-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="row-between">
+        <div>
+          <div class="mono-label accent-text">OPTIONAL WORKSPACE ACCOUNTS</div>
+          <h2 id="auth-modal-title" class="modal-title">Sign In or 1-Click Demo</h2>
+        </div>
+        <button id="auth-modal-close" type="button" class="btn btn-sm" aria-label="Close sign in dialog">✕</button>
+      </div>
+      <div id="auth-signed-in-box" class="card-sub stack is-hidden"></div>
+      <div id="auth-saved-projects-box" class="card-sub stack is-hidden"></div>
+      <div class="br-auth-demo-box stack">
+        <div class="mono-label conf-text">1-CLICK DEMO ACCOUNTS (CREDENTIALS SHOWN)</div>
+        <div class="br-src-row">
+          <div class="stack gap-6">
+            <strong>Demo Builder (Agency / Team)</strong>
+            <span class="mono-copy">builder@briefready.demo · Demo@1234</span>
+          </div>
+          <button id="auth-demo-builder-btn" type="button" class="btn btn-sm btn-emerald">Use Builder</button>
+        </div>
+        <div class="br-src-row">
+          <div class="stack gap-6">
+            <strong>Demo Client (Self-Check Brief)</strong>
+            <span class="mono-copy">client@briefready.demo · Demo@1234</span>
+          </div>
+          <button id="auth-demo-client-btn" type="button" class="btn btn-sm btn-sky">Use Client</button>
+        </div>
+      </div>
+      <div id="auth-forms-wrap" class="stack">
+        <div class="br-auth-tabs btn-group">
+          <button id="auth-tab-signin" type="button" class="btn btn-sm btn-accent">Sign In</button>
+          <button id="auth-tab-signup" type="button" class="btn btn-sm btn-subtle">Create Account</button>
+        </div>
+        <div id="auth-status-msg" class="br-auth-status is-hidden" role="status" aria-live="polite"></div>
+        <form id="auth-signin-form" class="stack">
+          <div>
+            <label for="auth-login-email" class="mono-label field-label">EMAIL</label>
+            <input id="auth-login-email" type="email" placeholder="you@example.com" autocomplete="username" required />
+          </div>
+          <div>
+            <label for="auth-login-password" class="mono-label field-label">PASSWORD</label>
+            <input id="auth-login-password" type="password" placeholder="Enter password" autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="btn btn-accent">Sign In</button>
+        </form>
+        <form id="auth-signup-form" class="stack is-hidden">
+          <div>
+            <label for="auth-reg-name" class="mono-label field-label">FULL NAME</label>
+            <input id="auth-reg-name" type="text" placeholder="Your name" required />
+          </div>
+          <div>
+            <label for="auth-reg-email" class="mono-label field-label">EMAIL</label>
+            <input id="auth-reg-email" type="email" placeholder="you@example.com" autocomplete="email" required />
+          </div>
+          <div>
+            <label for="auth-reg-password" class="mono-label field-label">PASSWORD (MIN 6 CHARS)</label>
+            <input id="auth-reg-password" type="password" placeholder="Create password" autocomplete="new-password" minlength="6" required />
+          </div>
+          <div>
+            <label for="auth-reg-role" class="mono-label field-label">ACCOUNT ROLE</label>
+            <select id="auth-reg-role">
+              <option value="builder">Agency / Team (Full Workflow Studio)</option>
+              <option value="client">Client (Self-Check My Brief)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-emerald">Create Free Account</button>
+        </form>
+      </div>
+      <div class="modal-actions modal-footer-sep">
+        <button id="auth-guest-btn" type="button" class="btn btn-sm btn-subtle">Continue Without Login (Guest)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="br-tour-card" class="br-tour-card is-hidden" role="region" aria-label="Interactive 60-Second Tour"></div>
+
+  <div id="approval-portal-root" class="br-approval-root is-hidden" role="main" aria-label="Client Brief Approval Page"></div>
+
+  <div id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="./three.min.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./award-features.js"></script>
+  <script defer src="./winners-features.js"></script>
+  <script defer src="./full-i18n-and-extras.js"></script>
+  <script defer src="./auth-ui.js"></script>
+</body>
+</html>
