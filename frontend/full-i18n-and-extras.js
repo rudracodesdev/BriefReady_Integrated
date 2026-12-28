@@ -37,13 +37,16 @@
     bn: 'bn', as: 'as', te: 'te', ta: 'ta', mr: 'mr', gu: 'gu',
     kn: 'kn', ml: 'ml', pa: 'pa', ur: 'ur', es: 'es', fr: 'fr', de: 'de'
   };
-  const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'INPUT', 'SELECT', 'OPTION']);
+  const LANG_TO_NAME = {
+    en: 'English', or: 'Odia', odlish: 'Odlish (Odia + English)', hi: 'Hindi', hinglish: 'Hinglish (Hindi + English)',
+    bn: 'Bengali', as: 'Assamese', te: 'Telugu', ta: 'Tamil', mr: 'Marathi', gu: 'Gujarati',
+    kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French', de: 'German'
+  };
+  const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'INPUT', 'SELECT', 'OPTION']);
   const SKIP_IDS = new Set([
-    'source-input', 'audit-source-hl', 'audit-chat-bubbles', 'reply-input',
-    'outgoing-draft-inp', 'cr-input', 'questions-pre', 'ui-lang-select',
-    'br-loader-timer', 'br-loader-stage', 'intake-char-counter',
-    'hud-verified', 'hud-hazards', 'hud-desks', 'desk-tooltip',
-    'live-call-transcript', 'round3-chat-message'
+    'source-input', 'reply-input', 'outgoing-draft-inp', 'cr-input', 'ui-lang-select',
+    'br-loader-timer', 'intake-char-counter', 'hud-verified', 'hud-hazards', 'hud-desks',
+    'live-call-transcript', 'round3-chat-message', 'br-i18n-badge'
   ]);
   const origTextMap = new WeakMap();
   const origPlaceholderMap = new WeakMap();
@@ -83,7 +86,11 @@
   function collectTranslatableNodes() {
     const textNodes = [];
     const placeholderEls = [];
-    const roots = [$('top-hud'), $('hero-stage'), $('desk-drawer'), $('br-tour-card'), ...document.querySelectorAll('.modal-overlay')].filter(Boolean);
+    const roots = [
+      $('top-hud'), $('hero-stage'), $('desk-drawer'), $('br-tour-card'),
+      $('br-live-loader'), $('approval-portal-root'), $('desk-tooltip'),
+      ...document.querySelectorAll('.modal-overlay')
+    ].filter(Boolean);
     for (const root of roots) {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let n;
@@ -91,7 +98,7 @@
         if (shouldSkipEl(n)) continue;
         const orig = origTextMap.has(n) ? origTextMap.get(n) : n.nodeValue;
         const trimmed = (orig || '').trim();
-        if (!trimmed || trimmed.length < 2 || trimmed.length > 260) continue;
+        if (!trimmed || trimmed.length < 2 || trimmed.length > 480) continue;
         if (/^[\d\s.,:%/+\-→←✕✓!•|·()[\]#$₹€£@]+$/.test(trimmed)) continue;
         if (!origTextMap.has(n)) origTextMap.set(n, orig);
         textNodes.push(n);
@@ -153,59 +160,91 @@
     const missingSet = new Set();
     for (const n of textNodes) {
       const orig = origTextMap.get(n).trim();
-      const k = `${iso}::${orig}`;
-      if (txCache[k]) {
+      const tx = txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`];
+      if (tx) {
         const lead = origTextMap.get(n).match(/^\s*/)[0];
         const trail = origTextMap.get(n).match(/\s*$/)[0];
-        n.nodeValue = `${lead}${txCache[k]}${trail}`;
+        n.nodeValue = `${lead}${tx}${trail}`;
       } else {
         missingSet.add(orig);
       }
     }
     for (const inp of placeholderEls) {
       const orig = origPlaceholderMap.get(inp).trim();
-      const k = `${iso}::${orig}`;
-      if (txCache[k]) inp.setAttribute('placeholder', txCache[k]);
+      const tx = txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`];
+      if (tx) inp.setAttribute('placeholder', tx);
       else missingSet.add(orig);
     }
 
-    const toFetch = Array.from(missingSet).slice(0, 75);
+    const toFetch = Array.from(missingSet);
     if (!toFetch.length) {
       showTxBadge('');
       return;
     }
-    if (!silent) showTxBadge(`🌐 Translating (${0}/${toFetch.length})...`);
+    const targetName = LANG_TO_NAME[activeUiLang] || activeUiLang;
+    if (!silent) showTxBadge(`🌐 Translating full screen (${toFetch.length})...`);
 
-    let done = 0;
-    const concurrency = 8;
-    const queue = [...toFetch];
-    const worker = async () => {
-      while (queue.length && myRun === txRunId) {
-        const s = queue.shift();
-        await fetchTranslation(s, iso);
-        done++;
-        if (!silent && myRun === txRunId && (done % 4 === 0 || done === toFetch.length)) {
-          showTxBadge(`🌐 Translating (${done}/${toFetch.length})...`);
+    const cfg = studio()?.getApiConfig?.();
+    const stillMissing = [];
+    // Fast path: batch-translate via Gemini backend (1 request per 80 strings — accurate for ALL 18 languages!)
+    if (cfg?.online && cfg.engineMode !== 'local') {
+      for (let i = 0; i < toFetch.length && myRun === txRunId; i += 80) {
+        const chunk = toFetch.slice(i, i + 80);
+        try {
+          const resp = await studio().apiFetch('/api/v1/translate/batch', {
+            method: 'POST',
+            timeoutMs: 0,
+            body: { strings: chunk, target_language: targetName }
+          });
+          if (resp && !resp.fallback_used && Array.isArray(resp.translations) && resp.translations.length === chunk.length) {
+            chunk.forEach((s, idx) => { txCache[`${activeUiLang}::${s}`] = resp.translations[idx]; txCache[`${iso}::${s}`] = resp.translations[idx]; });
+          } else {
+            stillMissing.push(...chunk);
+          }
+        } catch {
+          stillMissing.push(...chunk);
         }
+        if (!silent && myRun === txRunId) showTxBadge(`🌐 Translating (${Math.min(i + 80, toFetch.length)}/${toFetch.length})...`);
       }
-    };
-    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+    } else {
+      stillMissing.push(...toFetch);
+    }
+
+    // Free keyless fallback via MyMemory API (for offline/local mode or uncached strings)
+    if (stillMissing.length && myRun === txRunId) {
+      let done = toFetch.length - stillMissing.length;
+      const concurrency = 6;
+      const queue = [...stillMissing];
+      const worker = async () => {
+        while (queue.length && myRun === txRunId) {
+          const s = queue.shift();
+          await fetchTranslation(s, iso);
+          done++;
+          if (!silent && myRun === txRunId && (done % 5 === 0 || done === toFetch.length)) {
+            showTxBadge(`🌐 Translating (${done}/${toFetch.length})...`);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+    }
     if (myRun !== txRunId) return;
     saveCache();
 
-    // Paint newly fetched translations smoothly
+    // Paint newly fetched translations across the entire screen
     for (const n of textNodes) {
       const origRaw = origTextMap.get(n);
       const orig = origRaw?.trim();
-      if (orig && txCache[`${iso}::${orig}`]) {
+      const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+      if (tx) {
         const lead = origRaw.match(/^\s*/)[0];
         const trail = origRaw.match(/\s*$/)[0];
-        n.nodeValue = `${lead}${txCache[`${iso}::${orig}`]}${trail}`;
+        n.nodeValue = `${lead}${tx}${trail}`;
       }
     }
     for (const inp of placeholderEls) {
       const orig = origPlaceholderMap.get(inp)?.trim();
-      if (orig && txCache[`${iso}::${orig}`]) inp.setAttribute('placeholder', txCache[`${iso}::${orig}`]);
+      const tx = orig && (txCache[`${activeUiLang}::${orig}`] || txCache[`${iso}::${orig}`]);
+      if (tx) inp.setAttribute('placeholder', tx);
     }
     showTxBadge('');
   }

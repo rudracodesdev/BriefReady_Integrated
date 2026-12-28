@@ -661,6 +661,55 @@ async def api_generate_ai_mcqs(
         return {"engine": "local", "fallback_used": True, "reason": f"{model_used}:invalid_mcq_json", "mcqs": []}
 
 
+class TranslateBatchPayload(BaseModel):
+    strings: List[str] = Field(min_length=1, max_length=120)
+    target_language: str = Field(min_length=2, max_length=64)
+
+
+@router.post("/translate/batch")
+async def api_translate_batch(
+    payload: TranslateBatchPayload,
+    settings: Settings = Depends(get_settings),
+) -> Dict[str, Any]:
+    """Fast single-call batch UI & analysis translation via Gemini with safe fallback."""
+    if not settings.gemini_configured:
+        return {"engine": "fallback", "fallback_used": True, "translations": []}
+
+    import json
+
+    from app.services.gemini_client import _strip_code_fences, call_gemini_parts
+
+    cleaned_in = [str(s or "")[:600] for s in payload.strings[:120]]
+    sys_prompt = (
+        f"You are a precise UI & technical-brief translator. "
+        f"Translate EVERY string in the input JSON array into {payload.target_language}. "
+        f"Keep placeholders, numbers, URLs, emails, symbols, emojis, and code tokens unchanged. "
+        f"Return ONLY a JSON array of the exact same length ({len(cleaned_in)}) with translated strings in order."
+    )
+    raw_text, model_used, err_reason = await call_gemini_parts(
+        parts=[{"text": json.dumps(cleaned_in, ensure_ascii=False)}],
+        system_instruction=sys_prompt,
+        settings=settings,
+        temperature=0.1,
+        json_mode=True,
+    )
+    if not raw_text:
+        return {"engine": "fallback", "fallback_used": True, "reason": err_reason or "unavailable", "translations": []}
+    try:
+        parsed = json.loads(_strip_code_fences(raw_text))
+        if isinstance(parsed, dict):
+            parsed = parsed.get("translations") or parsed.get("items") or []
+        if isinstance(parsed, list) and len(parsed) == len(cleaned_in):
+            return {
+                "engine": f"gemini:{model_used}",
+                "fallback_used": False,
+                "translations": [str(x) for x in parsed],
+            }
+    except Exception:
+        pass
+    return {"engine": "fallback", "fallback_used": True, "reason": "length_mismatch_or_invalid_json", "translations": []}
+
+
 @router.post("/intelligence/dates", dependencies=[Depends(require_api_key)])
 def api_resolve_dates(payload: CleanChatRequest) -> Dict[str, Any]:
     return {"dates": resolve_relative_and_festival_dates(payload.raw_text)}

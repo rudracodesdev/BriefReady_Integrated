@@ -289,8 +289,53 @@
             <div id="sources-thread-panel" class="stack is-hidden"></div>
             <div id="wireframe-pin-panel" class="stack is-hidden"></div>
             <div class="grid-2">
-              <div><label class="field-label" for="round3-builder-language">BRIEF LANGUAGE</label><input id="round3-builder-language" value="English" /></div>
-              <div><label class="field-label" for="round3-client-language">CLIENT LANGUAGE (OPTIONAL)</label><input id="round3-client-language" placeholder="Auto-detect" /></div>
+              <div>
+                <label class="field-label" for="round3-builder-language">BRIEF LANGUAGE</label>
+                <select id="round3-builder-language" aria-label="Brief output language">
+                  <option value="English">English</option>
+                  <option value="Odia">ଓଡ଼ିଆ (Odia)</option>
+                  <option value="Odlish">Odlish (Odia + EN)</option>
+                  <option value="Hindi">हिन्दी (Hindi)</option>
+                  <option value="Hinglish">Hinglish (HI + EN)</option>
+                  <option value="Bengali">বাংলা (Bengali)</option>
+                  <option value="Assamese">অসমীয়া (Assamese)</option>
+                  <option value="Telugu">తెలుగు (Telugu)</option>
+                  <option value="Tamil">தமிழ் (Tamil)</option>
+                  <option value="Marathi">मराठी (Marathi)</option>
+                  <option value="Gujarati">ગુજરાતી (Gujarati)</option>
+                  <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+                  <option value="Malayalam">മലയാളം (Malayalam)</option>
+                  <option value="Punjabi">ਪੰਜਾਬੀ (Punjabi)</option>
+                  <option value="Urdu">اردو (Urdu)</option>
+                  <option value="Spanish">Español (Spanish)</option>
+                  <option value="French">Français (French)</option>
+                  <option value="German">Deutsch (German)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="round3-client-language">CLIENT LANGUAGE</label>
+                <select id="round3-client-language" aria-label="Client source language">
+                  <option value="">Auto-detect</option>
+                  <option value="English">English</option>
+                  <option value="Odia">ଓଡ଼ିଆ (Odia)</option>
+                  <option value="Odlish">Odlish (Odia + EN)</option>
+                  <option value="Hindi">हिन्दी (Hindi)</option>
+                  <option value="Hinglish">Hinglish (HI + EN)</option>
+                  <option value="Bengali">বাংলা (Bengali)</option>
+                  <option value="Assamese">অসমীয়া (Assamese)</option>
+                  <option value="Telugu">తెలుగు (Telugu)</option>
+                  <option value="Tamil">தமிழ் (Tamil)</option>
+                  <option value="Marathi">मराठी (Marathi)</option>
+                  <option value="Gujarati">ગુજરાતી (Gujarati)</option>
+                  <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+                  <option value="Malayalam">മലയാളം (Malayalam)</option>
+                  <option value="Punjabi">ਪੰਜਾਬੀ (Punjabi)</option>
+                  <option value="Urdu">اردو (Urdu)</option>
+                  <option value="Spanish">Español (Spanish)</option>
+                  <option value="French">Français (French)</option>
+                  <option value="German">Deutsch (German)</option>
+                </select>
+              </div>
             </div>
             <button id="round3-localize" type="button" class="btn btn-violet">Translate &amp; Localize Brief</button>
             <div id="round3-result" class="card-sub" aria-live="polite">Extracted text, spatial pins, and localization cards appear here.</div>
@@ -451,7 +496,7 @@
             <div id="mcq-toggle-row" class="br-mcq-bar"></div>
             <details id="questions-preview-details" class="br-collapsible-preview">
               <summary class="mono-label">View Copyable Message Text (Email / WhatsApp / Slack)</summary>
-              <pre id="questions-pre" class="questions-box" data-no-translate="1"></pre>
+              <pre id="questions-pre" class="questions-box"></pre>
             </details>
             <div id="backend-questions-list" class="stack is-hidden"></div>
             <div class="desk5-actions no-print">
