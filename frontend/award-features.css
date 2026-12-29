@@ -889,7 +889,7 @@ body.approval-mode #webgl-fallback {
 
 .br-lang-select {
   width: auto;
-  max-width: 150px;
+  max-width: 122px;
   min-width: 0;
   flex-shrink: 1;
   padding: 5px 8px;
