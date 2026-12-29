@@ -138,23 +138,29 @@
   }
 
   // -------------------------------------------------------------------------
-  // 2. Optional 14-Scenario Examples Library
+  // 2. Optional 20-Scenario Examples Library (zero real PII)
   // -------------------------------------------------------------------------
   const OPTIONAL_EXAMPLES = [
-    { id: 'odia_website', label: '🇮🇳 ଓଡ଼ିଆ (Odia): E-Commerce + Ratha Yatra', cat: 'ecommerce', text: 'ନମସ୍କାର! ମୋତେ ଗୋଟିଏ ଭଲ ଅନଲାଇନ୍ ଷ୍ଟୋର୍ ୱେବସାଇଟ୍ ଦରକାର login ଏବଂ Razorpay payment ସହିତ। Ratha Yatra ପୂର୍ବରୁ launch କରିବାକୁ ହେବ! Budget reasonable ରଖିବେ, Email: demo@kalingashop.invalid +91 98765 11223.' },
+    { id: 'odia_website', label: '🇮🇳 ଓଡ଼ିଆ (Odia): E-Commerce + Ratha Yatra', cat: 'ecommerce', text: 'ନମସ୍କାର! ମୋତେ ଗୋଟିଏ ଭଲ ଅନଲାଇନ୍ ଷ୍ଟୋର୍ ୱେବସାଇଟ୍ ଦରକାର login ଏବଂ Razorpay payment ସହିତ। Ratha Yatra ପୂର୍ବରୁ launch କରିବାକୁ ହେବ! Budget reasonable ରଖିବେ, Email: demo@kalingashop.invalid +1-555-0123.' },
     { id: 'odlish_chat', label: '🇮🇳 Odlish (Odia+EN): Website + Excel Sync', cat: 'webapp', text: 'Bhai mote gote modern 5-page website darkar login au admin dashboard sahita. Excel sync bi chahuchi, budget 25000 tanka. Ratha Yatra purbaru jaldi banei dia!' },
     { id: 'bengali_puja', label: '🇮🇳 বাংলা (Bengali): Store + Durga Puja', cat: 'ecommerce', text: 'আমার একটি অনলাইন শাড়ি স্টোর দরকার cart ও payment gateway সহ। Durga Puja-র আগে live করতে হবে! বাজেট ₹45,000।' },
     { id: 'tamil_pongal', label: '🇮🇳 தமிழ் (Tamil): Booking App + Pongal', cat: 'mobile', text: 'எங்களுக்கு ஒரு booking mobile app வேண்டும், login மற்றும் payment உடன். Pongal-க்கு முன் launch செய்யணும். Budget flexible.' },
     { id: 'diwali_cultfit', label: '🇮🇳 Festival Deadline (Diwali) + "Like Cult.fit"', cat: 'mobile', text: 'Hi, we want an ekdum premium fitness app like Cult.fit with login, class booking, and Razorpay checkout. Make it live before Diwali! Budget is reasonable. We may add AI trainer later.' },
     { id: 'travel_deps', label: '✈️ Travel Enquiry Dependencies (₹40,000)', cat: 'webapp', text: 'Need a travel booking website with Home, Packages, About, Contact, and inquiry form. Budget ₹40,000. We need destination photos and hotel sync. Launch in 2 months. Our team will share package text.' },
-    { id: 'hinglish_bakery', label: '🥐 Hinglish Bakery Chat + Fake PII', cat: 'ecommerce', text: 'Bhai mujhe bakery ke liye online store chahiye, cake catalog, cart aur Razorpay payment ke saath. Email rohit.demo@sweetcrumb.invalid ya +91 98765 43210. Design modern aur clean rakho, launch jaldi!' },
+    { id: 'hinglish_bakery', label: '🥐 Hinglish Bakery Chat + Fake PII', cat: 'ecommerce', text: 'Bhai mujhe bakery ke liye online store chahiye, cake catalog, cart aur Razorpay payment ke saath. Email sample@sweetcrumb.invalid ya +1-555-0148. Design modern aur clean rakho, launch jaldi!' },
     { id: 'wa_contradict', label: '💬 WhatsApp Contradictions (5 pages vs 1 page)', cat: 'website', text: '[12/10/2026, 2:10 pm] Client: Need a 5-page website, budget 15k.\n[12/10/2026, 2:12 pm] Freelancer: Sure, will include Home, About, Services, Pricing, Contact.\n[12/10/2026, 2:15 pm] Client: Actually just make it 1 page and keep budget 10k, unlimited revisions ok?' },
     { id: 'excluded_scope', label: '🚫 Excluded Website Scope + Phase 2', cat: 'website', text: 'Build a five-page website with login functionality and contact form. Target deadline is 20 June 2027. Defer payments and mobile app to Phase 2. Client will supply all copy and brand assets.' },
     { id: 'make_app', label: '⚡ Ultra-Short Ambiguous ("make app")', cat: 'mobile', text: 'Hey make app for my shop fast, low budget, like Amazon. Should be simple and go viral.' },
     { id: 'ecommerce_full', label: '🛒 E-Commerce Store + Excel Sync', cat: 'ecommerce', text: 'We need a full e-commerce store with catalog, cart, Razorpay checkout, inventory sync with Excel, and admin dashboard. Launch ASAP on a tight budget. Pay after launch.' },
     { id: 'ai_agent', label: '🤖 AI / RAG Automation Pipeline', cat: 'ai_automation', text: 'Build an AI chatbot using RAG to answer support emails and log leads to Google Sheets via n8n. Needs to be scalable, secure, and accurate. Add auto-reply if possible.' },
     { id: 'video_edit', label: '🎬 Video Editing (Reels + YouTube)', cat: 'video_editing', text: 'Need weekly video editing for 4 YouTube videos and 12 Instagram reels from raw footage. Add captions, color grading, and trending music. Unlimited revisions, fast turnaround.' },
-    { id: 'uiux_figma', label: '🎨 UI/UX Design System (Figma)', cat: 'ui_ux', text: 'Design a sleek SaaS dashboard in Figma with wireframes, clickable prototype, and dark/light design system. Modern and intuitive. Deadline end of month.' }
+    { id: 'uiux_figma', label: '🎨 UI/UX Design System (Figma)', cat: 'ui_ux', text: 'Design a sleek SaaS dashboard in Figma with wireframes, clickable prototype, and dark/light design system. Modern and intuitive. Deadline end of month.' },
+    { id: 'healthcare_clinic', label: '🏥 Clinic Booking & Patient Portal', cat: 'webapp', text: 'We run a 3-doctor dental clinic and need an online appointment portal with WhatsApp reminders, doctor availability slots, and patient intake forms. Budget around ₹65,000. Must feel trustworthy and simple. Reach desk@exampleclinic.invalid or +1-555-0162. Launch before next quarter.' },
+    { id: 'restaurant_qr', label: '🍽 Restaurant QR Ordering + POS Sync', cat: 'ecommerce', text: '[04/11/2026, 6:12 pm] Owner: Hey need QR code table ordering like Zomato Dine-in for our café.\n[04/11/2026, 6:14 pm] Owner: Connect directly with our kitchen POS and allow splitting bills by seat.\n[04/11/2026, 6:15 pm] Owner: Keep it super simple, menu photos we will send later, maybe launch by next Friday!' },
+    { id: 'edtech_lms', label: '🎓 EdTech Cohort LMS & Certificates', cat: 'webapp', text: 'Need a learning platform for our 8-week coding bootcamp: recorded video lessons, weekly quizzes, student forum, auto PDF certificates, and Razorpay EMI payments. Defer mobile app to Phase 2. Budget is ₹1,50,000. No exact date yet — review whenever our founder is free.' },
+    { id: 'realestate_funnel', label: '🏠 Real Estate Lead Funnel + CRM Sync', cat: 'website', text: 'Build a high-converting property launch landing site with brochure PDF download, site-visit booking, EMI calculator, and automatic sync to HubSpot + WhatsApp follow-up. Should look premium and bring lots of leads. Budget flexible depending on quality.' },
+    { id: 'saas_mvp_pitch', label: '🚀 Startup SaaS MVP (Investor Demo Rush)', cat: 'webapp', text: 'Our pitch day is in 2 weeks! Build a multi-tenant HR SaaS MVP with org signup, role-based access, leave tracker, Slack notifications, and Stripe subscriptions. Keep cost super low ($1,200) and we can add payroll right after if investors love it.' },
+    { id: 'wp_nextjs_migration', label: '🔁 WordPress → Next.js Migration + SEO', cat: 'website', text: 'Please migrate our existing WordPress marketing site and blog to Next.js without losing Google rankings. Preserve all URLs, add CMS for our writers, and make it blazing fast (95+ Lighthouse). Hosting is currently unknown. Target launch 30 August 2027. Client owns brand copy and imagery.' }
   ];
 
   // -------------------------------------------------------------------------
@@ -769,7 +775,7 @@
     const dd = $('examples-dropdown');
     if (dd) {
       dd.replaceChildren(
-        el('option', { value: '' }, 'Choose an optional example (14 scenarios)...'),
+        el('option', { value: '' }, `Choose an optional example (${OPTIONAL_EXAMPLES.length} scenarios)...`),
         ...OPTIONAL_EXAMPLES.map((ex) => el('option', { value: ex.id }, ex.label)));
     }
     $('examples-load-btn')?.addEventListener('click', () => {

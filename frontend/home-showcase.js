@@ -83,7 +83,7 @@
     { idx: 5, x: 0.0, z: 2.0, color: 0x06B6D4, name: 'Live Call Companion', desc: 'Dictate live calls in 18 languages and tick off open decisions in real time.', cam: [0.0, 4.5, 8.4], look: [0.0, 0.8, 2.0] },
     { idx: 1, x: 4.2, z: 2.0, color: 0x10B981, name: 'Evidence Audit', desc: 'Bidirectional quote highlighting, grounding verifier & edit provenance.', cam: [6.4, 4.6, 8.6], look: [4.2, 0.8, 2.0] },
     { idx: 2, x: 4.2, z: -2.2, color: 0xF59E0B, name: 'Risks & Graph', desc: 'Iceberg alerts, red-flag radar, Like-X deconstructor & 3-col dep graph.', cam: [6.8, 4.8, 3.8], look: [4.2, 0.8, -2.2] },
-    { idx: 3, x: 0.0, z: -2.2, color: 0x38BDF8, name: 'Project Brief', desc: 'Strict Brief vs Advisory Sandbox, DoD, milestones, PDF & SHA-256 sign-off.', cam: [0.0, 4.8, 4.2], look: [0.0, 0.8, -2.2] },
+    { idx: 3, x: 0.0, z: -2.2, color: 0x38BDF8, name: 'Project Brief', desc: 'Clean brief, milestones, PDF export & shareable Q&A sign-off link.', cam: [0.0, 4.8, 4.2], look: [0.0, 0.8, -2.2] },
     { idx: 4, x: -4.2, z: -2.2, color: 0xA855F7, name: 'MCQs & Shield', desc: 'Tailored A/B/C MCQs, v1→v2 diff, Quick-Favor creep detector & Copilot.', cam: [-6.8, 4.8, 3.8], look: [-4.2, 0.8, -2.2] }
   ];
 
@@ -446,79 +446,79 @@
       ['Explainable Badges', '1-line rationale on Confirmed, Unclear & Missing.'],
       ['Strict vs. Advisory Sandbox', 'Keeps AI tips isolated from factual client scope.'],
       ['Edit Provenance Tracking', 'Manual edits tag “Edited by You” & detach quotes.'],
-      ['Local Privacy Shield (PII)', 'Masks email, phone, UPI, PAN, Aadhaar, GSTIN, JWT & Luhn.']
+      ['Local Privacy Shield', 'Masks names, emails, phones, payment IDs & keys before AI sees them.']
     ]},
     { ico: '⚡', title: 'Intelligence & Radar', desk: 2, items: [
-      ['Unified Readiness Score', 'Single authoritative 0–100% score across HUD & DB.'],
+      ['Unified Readiness Score', 'One clear 0–100% readiness score across every view.'],
       ['Contradiction Detector', 'Flags “full store, super simple, by Friday” traps.'],
-      ['Iceberg Feature Alerts', 'Negation-safe hidden work inside “simple login”.'],
+      ['Iceberg Feature Alerts', 'Spots hidden work inside phrases like “simple login”.'],
       ['Domain-Adaptive Checklists', '9 project types: Web, App, E-Com, UI/UX, Video, AI.'],
-      ['Red-Flag & Creep Radar', 'Spots unlimited revisions & unpaid spec work.'],
-      ['3-Col Dependency Graph', 'Visualizes ready vs. blocked downstream work.']
+      ['Red-Flag & Creep Radar', 'Spots unlimited revisions & unpaid discovery work.'],
+      ['Visual Dependency Map', 'Shows which tasks are ready vs. waiting on the client.']
     ]},
     { ico: '🗂', title: 'Multitasking & Accounts', desk: 0, items: [
       ['Multi-Project Tab System', 'Color-coded client tabs — switch, rename, close w/ Undo.'],
       ['All Projects Directory', 'Manage every open & archived project in one view.'],
-      ['User Accounts & Save/Restore', 'Individual profile storage in TiDB Cloud (17 tables).'],
-      ['Agency vs. Client Role', 'Stores user perspective & tailors questions/copy.'],
-      ['Auto-Save & Fresh Guest', 'Open Guest mode starts clean; 1-click Demo Builder/Client.'],
-      ['Command Palette & Keys', 'Ctrl+K palette, 1–6 desk keys, Ctrl+Enter submit.']
+      ['Saved User Profiles', 'Save and reopen every project cleanly across sessions.'],
+      ['Agency vs. Client Role', 'Stores your perspective & tailors questions and copy.'],
+      ['Auto-Save & Fresh Guest', 'Guest mode starts clean; 1-click Demo Builder & Client.'],
+      ['Command Palette & Keys', 'Quick search (Ctrl+K), 1–6 desk keys, Ctrl+Enter run.']
     ]},
-    { ico: '🌐', title: 'Multilingual & Client UX', desk: 4, items: [
-      ['18-Language Fast MT', 'Parallel GTX → Lingva → MyMemory, zero LLM latency.'],
+    { ico: '🌐', title: 'Multilingual & Sharing', desk: 4, items: [
+      ['18-Language Translation', 'Fast dedicated translation across Indian & global languages.'],
+      ['Shareable Question Link', 'Send one link so anyone can answer open questions inline.'],
       ['Tailored A/B/C MCQs', 'Clickable options tailored for Builders OR Clients.'],
-      ['Client Self-Check Mode', 'Clients check their brief completeness before quoting.'],
-      ['Tone Switcher & Read-Aloud', 'WhatsApp / Email / Slack copy + voice TTS playback.'],
-      ['Scope Negotiation Copilot', 'Context-aware trade-off advice & client phrasing.'],
-      ['Live FX Budget Converter', 'Auto-converts INR / USD / EUR / GBP / AED / SGD.']
+      ['Client Self-Check Mode', 'Clients check their own brief before sending it out.'],
+      ['Tone Switcher & Read-Aloud', 'Copy cleanly as plain text or listen via voice playback.'],
+      ['Scope Negotiation Helper', 'Trade-off advice and polite client phrasing on demand.']
     ]},
     { ico: '🔒', title: 'Lifecycle & Scope Shield', desk: 3, items: [
-      ['Multi-Round v1→v2 Diff', 'Follow-up replies flip gaps & track readiness sparkline.'],
-      ['Auto Out-of-Scope Block', 'Unresolved items go to “Not Included Yet”.'],
-      ['Testable DoD Builder', 'Pass/fail acceptance checklists synced to database.'],
-      ['Dependency Milestones', 'Phases tied strictly to client asset obligations.'],
-      ['Zero-Login Approval Link', 'Blocker-gated SHA-256 atomic sign-off portal.'],
-      ['Quick-Favor Creep Shield', 'Flags post-approval extras + drafts change orders.']
+      ['Multi-Round v1→v2 Diff', 'Follow-up replies flip gaps & track readiness progress.'],
+      ['Auto Out-of-Scope Block', 'Unresolved items go straight to “Not Included Yet”.'],
+      ['Testable Handover Checks', 'Clear pass/fail acceptance checklists saved with the brief.'],
+      ['Dependency Milestones', 'Phases tied directly to assets the client owes first.'],
+      ['Zero-Login Approval Link', 'Clients answer questions inline & confirm scope on one page.'],
+      ['Quick-Favor Creep Shield', 'Flags post-approval extras + drafts polite change orders.']
     ]}
   ];
 
   const MODEL_CASCADE = [
-    ['gemini-3.5-flash-lite', '15 RPM · 500 RPD'], ['gemini-3.1-flash-lite', '15 RPM · 500 RPD'],
-    ['gemini-3.8-flash', '5 RPM · 20 RPD'], ['gemini-3.6-flash', '5 RPM · 20 RPD'],
-    ['gemini-helium', '5 RPM · 20 RPD'], ['gemini-4-hydrogen', '5 RPM · 20 RPD'],
-    ['gemini-3-flash-preview', '5 RPM · 20 RPD'], ['gemini-2.5-flash-lite', '10 RPM · 20 RPD'],
-    ['gemma-4-31b-it', '30 RPM · 14.4K RPD'], ['gemma-4-26b-a4b-it', '30 RPM · 14.4K RPD'],
-    ['Local Rules Engine', '∞ Unlimited · Offline']
+    ['gemini-3.5-flash-lite', 'Primary · Fast'], ['gemini-3.1-flash-lite', 'Fast Backup'],
+    ['gemini-3.8-flash', 'High Quality'], ['gemini-3.6-flash', 'Balanced'],
+    ['gemini-helium', 'Deep Reasoning'], ['gemini-4-hydrogen', 'Complex Briefs'],
+    ['gemini-3-flash-preview', 'Preview Backup'], ['gemini-2.5-flash-lite', 'Lightweight'],
+    ['gemma-4-31b-it', 'High Capacity'], ['gemma-4-26b-a4b-it', 'High Capacity'],
+    ['Local Rules Engine', 'Instant · Offline']
   ];
 
   const DEMO_TABS = [
-    { name: 'SweetCrumb Bakery', cls: '', cat: 'E-COMMERCE', score: '82% READY', meta: 'v2 · 5 confirmed · 1 pending (Tax rules) · Saved to Profile', quote: '“Home, Menu, Contact + $2,500 budget · Launch in 5 weeks.”' },
-    { name: 'Kalinga Store (ଓଡ଼ିଆ)', cls: 'c-blue', cat: 'WEB STORE', score: '48% REVIEW', meta: 'v1 · Translated via GTX in 0.4s · PII masked ([EMAIL_1])', quote: '“ଅନଲାଇନ୍ ଷ୍ଟୋର୍ ୱେବସାଇଟ୍ ଦରକାର login ଏବଂ Razorpay payment ସହିତ।”' },
-    { name: 'Acme SaaS Portal', cls: 'c-green', cat: 'WEB APP', score: '94% LOCKED', meta: 'SHA-256 Sealed · Quick-Favor Shield armed · DoD 5/5 passed', quote: '“Locked Phase 1 scope — Admin RBAC explicitly deferred to Phase 2.”' }
+    { name: 'Harbor Roast Café', cls: '', cat: 'STOREFRONT', score: '84% READY', meta: 'v2 · 5 verified · 1 open (Tax handling) · Synced to profile', quote: '“Home, Menu, Order Inquiry + $2,500 budget · 5-week schedule.”' },
+    { name: 'Utkal Crafts (ଓଡ଼ିଆ)', cls: 'c-blue', cat: 'COMMERCE', score: '52% REVIEW', meta: 'v1 · Translated in 0.4s · PII shielded ([EMAIL_1])', quote: '“ଅନଲାଇନ୍ ଷ୍ଟୋର୍ ୱେବସାଇଟ୍ ଦରକାର login ଏବଂ Razorpay payment ସହିତ।”' },
+    { name: 'Helios HR Portal', cls: 'c-green', cat: 'WEB APP', score: '95% LOCKED', meta: 'Signed & Locked · Creep Shield active · Handover 5/5 ready', quote: '“Phase 1 locked — Admin roles formally moved to Phase 2.”' }
   ];
 
   const READERS_DATA = {
-    modern: { quote: '“modern”', bars: [['Clean minimal look', 2, 50], ['Latest tech stack', 1, 25], ['Mobile-first feel', 1, 25]], q: 'When you say “modern”, what matters most: look, tech, or mobile UX?' },
-    'simple login': { quote: '“simple login”', bars: [['Email & password only', 1, 25], ['Google / OTP / magic link', 2, 50], ['Admin + staff roles', 1, 25]], q: 'For login, do you need email/password, Google/OTP, or role permissions?' },
-    quickly: { quote: '“quickly”', bars: [['Live this week (MVP)', 1, 25], ['Within 2–3 weeks', 2, 50], ['Within 1–2 months', 1, 25]], q: 'What exact calendar launch date (YYYY-MM-DD) should we target?' }
+    premium: { quote: '“premium”', bars: [['Bespoke visual polish', 2, 50], ['Custom motion & brand kit', 1, 25], ['High-end template setup', 1, 25]], q: 'When you ask for “premium”, do you expect custom art direction, motion, or a refined template?' },
+    'quick checkout': { quote: '“quick checkout”', bars: [['Guest checkout only', 1, 25], ['UPI + card gateway', 2, 50], ['Saved cards + invoices', 1, 25]], q: 'Should checkout support guest orders, UPI/cards, or automated tax invoices?' },
+    asap: { quote: '“asap”', bars: [['This week (cut scope)', 1, 25], ['Next 2–3 weeks', 2, 50], ['Within 4–6 weeks', 1, 25]], q: 'What exact calendar launch date (YYYY-MM-DD) are we committing to?' }
   };
 
   const COMPARE_ROWS = [
-    ['Hallucinations', 'Invents deadlines & budgets', 'Code-verified quotes or demoted to Missing'],
-    ['Multitasking', 'Lost across random chat threads', 'Color-coded project tabs + TiDB profile restore'],
-    ['Privacy (PII)', 'Sends raw UPI, email & phone to AI', 'Local PII masking BEFORE AI or translation'],
-    ['Rate Limits (429)', 'Single model crashes mid-demo', '10-model cascade + Gemma 4 (28.8K RPD) + Local'],
-    ['Translation Speed', '20–90s waiting on LLMs', 'Dedicated MT APIs (GTX → Lingva → MyMemory)'],
-    ['Scope Creep', 'Ends after one summary', 'SHA-256 lock + Quick-Favor change orders']
+    ['Unsupported Claims', 'Fabricates timelines & prices', 'Verified against source text or marked Missing'],
+    ['Client Questions', 'Manual back-and-forth emails', 'One shareable link — answer inline, no login'],
+    ['Parallel Projects', 'Buried in scattered threads', 'Color-coded workspace tabs + saved profiles'],
+    ['Sensitive Data (PII)', 'Exposes raw contact & payment info', 'Masked locally before any AI or translation call'],
+    ['Reliability', 'Stops when one model is busy', 'Automatic backup models + offline local rules'],
+    ['Post-Launch Creep', 'Stops after first draft', 'Locked sign-off link + change-order drafts']
   ];
 
   const FAQ_DATA = [
-    ['Is BriefReady free to use?', 'Yes. Core deterministic rules, Privacy Shield, interactive office, tabbed projects, exports, and dedicated translation APIs are free. Optional Gemini & Gemma 4 AI features work on Google AI Studio’s free tier.'],
-    ['Do I need to sign up?', 'No. Guest mode opens directly into a fresh workspace with zero signup, OTP, or T&C. Optional accounts let you save & restore projects across devices, with 1-click Demo Builder & Demo Client creds shown.'],
-    ['How does multi-project multitasking work?', 'Open multiple color-coded client projects simultaneously in tabs, switch instantaneously, rename or close with Undo, inspect All Projects, and restore saved workspaces per user profile from TiDB Cloud.'],
-    ['Does it hallucinate requirements?', 'No. AI only proposes. Deterministic verifier code checks every quote verbatim or fuzzy-matches with word boundaries — ungrounded claims are stripped and demoted to Missing.'],
-    ['Why are translations so fast?', 'Translation uses dedicated machine-translation APIs (Google Translate GTX → Lingva → MyMemory) with parallel batching, keep-alive pooling, and shared caching — zero LLM waits.'],
-    ['What if a Gemini model hits its rate limit?', 'BriefReady skips 0-quota models, puts exhausted models on smart cooldown, falls down a 10-model chain (including Gemma 4 31B & 26B with 14.4K RPD each), and drops to instant Local Rules if offline.']
+    ['What does BriefReady cost to run?', 'Core rule checks, local privacy masking, the six-station workflow, multi-tab workspaces, shareable Q&A links, exports, and translation are all free. Optional AI features run on Google AI Studio’s free tier.'],
+    ['Do clients need an account to answer questions?', 'No! Share a single link from your brief — your client or teammate opens it on any phone or browser, picks answers inline, and confirms scope without creating an account.'],
+    ['How do multiple client briefs stay organized?', 'Keep separate color-coded tabs open side by side, rename or close with Undo, view everything in All Projects, and restore saved work anytime inside your account.'],
+    ['How does BriefReady prevent invented requirements?', 'AI only drafts candidate claims. Built-in verification checks each quote directly against the original client message — anything unbacked drops straight to Missing.'],
+    ['How are 18 languages translated so quickly?', 'BriefReady uses fast dedicated translation services with smart caching instead of waiting on slow AI models to rewrite every label.'],
+    ['What happens if an AI model is busy or offline?', 'Busy models are skipped automatically as requests move down our backup chain — and instant offline Local Rules keep the entire app working even without internet AI.']
   ];
 
   function boot() {
@@ -545,50 +545,54 @@
       } catch { /* ignore */ }
     };
 
-    // Navbar
+    const makeBrandLogo = (cls = 'brh-brand-logo') => el('span', { className: 'br-brand-logos' },
+      el('img', { className: `${cls} br-logo-light`, src: './assets/briefready-logo-light.png', alt: 'BriefReady' }),
+      el('img', { className: `${cls} br-logo-dark`, src: './assets/briefready-logo-dark.png', alt: 'BriefReady' }));
+
+    // Refined Floating Navbar with BriefReady Script+Pen Logo
     const navShell = el('div', { className: 'brh-nav-shell' },
       el('header', { className: 'brh-nav' },
-        el('a', { className: 'brh-brand', href: HOME_URL, title: 'BriefReady Home' },
-          el('span', { className: 'brh-brand-dot', 'aria-hidden': 'true' }), 'BriefReady'),
+        el('a', { className: 'brh-brand', href: HOME_URL, title: 'BriefReady Home', 'aria-label': 'BriefReady Home' },
+          makeBrandLogo('brh-brand-logo')),
         el('nav', { className: 'brh-nav-links', 'aria-label': 'Sections' },
-          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('office-tour') }, 'Office'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('office-tour') }, 'Stations'),
           el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('multitask') }, 'Workspaces'),
-          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('arena') }, 'Try Live'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('arena') }, 'Live Lab'),
           el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('all-features') }, 'Features'),
           el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('faq') }, 'FAQ')),
-        el('div', { className: 'brh-nav-actions' }, langSel, themeBtn, el('a', { className: 'brh-key-btn is-sm', href: officeHref() }, el('span', { className: 'brh-cta-long' }, 'Open '), 'Office →'))));
+        el('div', { className: 'brh-nav-actions' }, langSel, themeBtn, el('a', { className: 'brh-key-btn is-sm', href: officeHref() }, el('span', { className: 'brh-cta-long' }, 'Launch '), 'Office →'))));
 
-    // BAND 1: Compact Hero + Interactive 4-Stage Mockup + Integrated Drafting Floor Scene
+    // BAND 1: Original Hero + Interactive 4-Stage Mockup + Integrated Drafting Floor Scene
     const mockCard = el('div', { className: 'brh-mock-card' });
-    const stageTabs = ['Paste', 'Review', 'Ask', 'Lock'].map((lbl, i) =>
+    const stageTabs = ['Intake', 'Verify', 'Clarify', 'Sign Off'].map((lbl, i) =>
       el('button', { type: 'button', className: `brh-stage-tab ${i === 0 ? 'is-on' : ''}`, onClick: () => setHeroStage(i) }, `${i + 1}. ${lbl}`));
     function setHeroStage(idx) {
       stageTabs.forEach((b, i) => b.classList.toggle('is-on', i === idx));
       if (idx === 0) {
         mockCard.replaceChildren(
-          el('div', { className: 'row-between' }, el('strong', {}, 'WhatsApp · Incoming Message'), el('span', { className: 'stamp stamp-ink' }, 'STEP 1')),
-          el('div', { className: 'brh-quote-box' }, 'Build a ', el('span', { className: 'brh-u-unc' }, 'modern'), ' ', el('span', { className: 'brh-u-good' }, 'five-page website'), ' with ', el('span', { className: 'brh-u-unc' }, 'simple login'), '. Finish ', el('span', { className: 'brh-u-miss' }, 'quickly'), '.'),
-          el('div', { className: 'mono-copy' }, 'Amber squiggles mark ambiguity · PII masked before AI'),
-          el('div', { className: 'row-between' }, el('a', { className: 'brh-key-btn is-sm', href: officeHref('?demo=1') }, 'Analyze ', el('span', { className: 'brh-keycap' }, 'Ctrl ↵')), el('span', { className: 'mono-copy' }, '18 languages')));
+          el('div', { className: 'row-between' }, el('strong', {}, 'Incoming Client Thread'), el('span', { className: 'stamp stamp-ink' }, 'STAGE 1')),
+          el('div', { className: 'brh-quote-box' }, 'Need a ', el('span', { className: 'brh-u-unc' }, 'premium'), ' ', el('span', { className: 'brh-u-good' }, 'five-page website'), ' with ', el('span', { className: 'brh-u-unc' }, 'quick checkout'), '. Ship ', el('span', { className: 'brh-u-miss' }, 'asap'), '.'),
+          el('div', { className: 'mono-copy' }, 'Ambiguous wording flagged automatically · PII masked locally'),
+          el('div', { className: 'row-between' }, el('a', { className: 'brh-key-btn is-sm', href: officeHref('?demo=1') }, 'Run Check ', el('span', { className: 'brh-keycap' }, 'Ctrl ↵')), el('span', { className: 'mono-copy' }, '18 languages')));
       } else if (idx === 1) {
         mockCard.replaceChildren(
-          el('div', { className: 'row-between' }, el('strong', {}, 'Evidence Audit · Triage'), el('span', { className: 'stamp stamp-conf' }, '✓ 100% GROUNDED')),
+          el('div', { className: 'row-between' }, el('strong', {}, 'Quote Audit · Evidence Split'), el('span', { className: 'stamp stamp-conf' }, '✓ 100% VERIFIED')),
           el('div', { className: 'brh-triage-cols' },
             el('div', { className: 'brh-pile is-conf' }, el('strong', {}, 'CONFIRMED (1)'), el('span', {}, '5-page website')),
-            el('div', { className: 'brh-pile is-unc' }, el('strong', {}, 'UNCLEAR (2)'), el('span', {}, '“modern” · login')),
+            el('div', { className: 'brh-pile is-unc' }, el('strong', {}, 'UNCLEAR (2)'), el('span', {}, '“premium” · checkout')),
             el('div', { className: 'brh-pile is-miss' }, el('strong', {}, 'MISSING (4)'), el('span', {}, 'Date, Budget, Owner, DoD'))),
-          el('div', { className: 'mono-copy' }, 'Every confirmed item links verbatim to its source quote.'));
+          el('div', { className: 'mono-copy' }, 'Every confirmed requirement points directly to verbatim client text.'));
       } else if (idx === 2) {
         mockCard.replaceChildren(
-          el('div', { className: 'row-between' }, el('strong', {}, 'Tailored A/B/C MCQs'), el('span', { className: 'stamp stamp-accent' }, '27% → 86%')),
-          el('div', { className: 'brh-pile is-conf' }, el('strong', {}, 'Q1. Target launch date?'), el('span', {}, '✓ Selected: B) 4–6 weeks (full scope)')),
-          el('div', { className: 'brh-pile' }, el('strong', {}, 'Q2. Who supplies final copy & images?'), el('span', {}, 'A) Client  ·  B) Builder  ·  C) Split')),
-          el('div', { className: 'mono-copy' }, 'Copy in Email, WhatsApp, or Slack tone with 1 click.'));
+          el('div', { className: 'row-between' }, el('strong', {}, 'Client-Ready A/B/C Options'), el('span', { className: 'stamp stamp-accent' }, '27% → 86%')),
+          el('div', { className: 'brh-pile is-conf' }, el('strong', {}, 'Q1. Target launch window?'), el('span', {}, '✓ Picked: B) 4–6 weeks (full build)')),
+          el('div', { className: 'brh-pile' }, el('strong', {}, 'Q2. Content & photo owner?'), el('span', {}, 'A) Client  ·  B) Team  ·  C) Shared')),
+          el('div', { className: 'mono-copy' }, 'Copy cleanly as plain text or share straight to chat/email.'));
       } else {
         mockCard.replaceChildren(
-          el('div', { className: 'row-between' }, el('strong', {}, 'Locked Brief · SHA-256 Sealed'), el('span', { className: 'stamp stamp-conf' }, 'SIGNED')),
-          el('div', { className: 'brh-pile is-conf' }, el('strong', {}, 'Zero-Login Client Approval Page'), el('span', {}, 'Blocker-gated atomic lock · PDF Sign-Off ready')),
-          el('div', { className: 'brh-pile is-miss' }, el('strong', {}, '⚡ Quick-Favor Caught: “Add SMS alerts”'), el('span', {}, 'Flagged Out of Scope → Change-order draft ready!')));
+          el('div', { className: 'row-between' }, el('strong', {}, 'One-Link Q&A & Sign-Off'), el('span', { className: 'stamp stamp-conf' }, 'LOCKED')),
+          el('div', { className: 'brh-pile is-conf' }, el('strong', {}, 'Share With Anyone — Zero Login'), el('span', {}, 'Clients answer open questions inline & confirm scope on one page.')),
+          el('div', { className: 'brh-pile is-miss' }, el('strong', {}, '⚡ Extra Ask Flagged: “Add SMS alerts”'), el('span', {}, 'Out of Original Scope → Change-order reply drafted!')));
       }
     }
     setHeroStage(0);
@@ -603,34 +607,34 @@
       heroFx,
       el('div', { className: 'brh-wrap brh-hero-grid' },
         el('div', { className: 'brh-hero-left' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'REQUIREMENT CLARIFICATION OFFICE'),
-          el('h1', { className: 'brh-h1' }, 'Know what your client ', el('span', { className: 'brh-accent-word' }, 'actually'), ' asked for.'),
-          el('p', { className: 'brh-lead' }, 'BriefReady turns messy chats, PDFs, voice notes, and wireframes into 100% quote-grounded briefs across tabbed client projects — saved per user, translated in 18 languages, and locked against scope creep.'),
+          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'EVIDENCE-FIRST SCOPING WORKSPACE'),
+          el('h1', { className: 'brh-h1' }, 'Quote every requirement. ', el('span', { className: 'brh-accent-word' }, 'Guess'), ' nothing.'),
+          el('p', { className: 'brh-lead' }, 'BriefReady turns raw emails, chats, docs, voice notes, and sketches into verified project briefs — share one link so clients answer open questions directly and lock scope without guesswork.'),
           el('div', { className: 'btn-group' },
-            el('a', { className: 'brh-key-btn', href: officeHref() }, 'Open Office →'),
+            el('a', { className: 'brh-key-btn', href: officeHref() }, 'Launch Office →'),
             el('a', { className: 'brh-key-btn is-ghost', href: officeHref('?role=client') }, '👤 Client Self-Check'),
-            el('a', { className: 'btn btn-sm btn-violet', href: officeHref('?demo=1') }, '▶ Try Live Example')),
+            el('a', { className: 'btn btn-sm btn-violet', href: officeHref('?demo=1') }, '▶ Open Sample')),
           el('div', { className: 'brh-trust-row' },
-            el('span', {}, 'No forced login'),
-            el('span', {}, '36 built-in features'),
-            el('span', {}, '10-model failover'),
-            el('span', {}, 'Local PII Shield'))),
+            el('span', {}, 'Shareable Q&A link'),
+            el('span', {}, 'Zero mandatory signup'),
+            el('span', {}, '18 languages'),
+            el('span', {}, 'Local privacy shield'))),
         el('div', { className: 'brh-hero-stage' },
           el('div', { className: 'brh-stage-tabs', role: 'tablist', 'aria-label': 'Workflow preview' }, ...stageTabs),
           mockCard)));
 
-    // BAND 2: Ticker + Stats Ribbon
+    // BAND 2: Ticker + Stats Ribbon (human-readable product metrics — zero DB/protocol jargon)
     const mPills = [
-      ['MULTI-PROJECT TABS', 'is-accent'], ['TIDB SAVED PROFILES', 'is-conf'], ['100% QUOTE GROUNDED', 'is-conf'],
-      ['“simple login” → ICEBERG', 'is-unc'], ['UPI · PAN · AADHAAR MASKED', 'is-conf'], ['18 LANGUAGES · FAST MT', 'is-accent'],
-      ['10-MODEL + GEMMA 4 (14.4K RPD)', 'is-conf'], ['SHA-256 ZERO-LOGIN SIGN-OFF', 'is-conf'], ['QUICK-FAVOR CREEP SHIELD', 'is-miss']
+      ['SHAREABLE Q&A LINKS', 'is-accent'], ['ZERO-LOGIN CLIENT ANSWERS', 'is-conf'], ['QUOTE-VERIFIED SPECS', 'is-conf'],
+      ['MULTI-TAB WORKSPACES', 'is-accent'], ['HIDDEN-SCOPE ALERTS', 'is-unc'], ['LOCAL PRIVACY MASKING', 'is-conf'],
+      ['FAST 18-LANGUAGE TRANSLATION', 'is-accent'], ['CHANGE-ORDER DRAFTS', 'is-miss'], ['ALWAYS-ON BACKUP AI', 'is-conf']
     ];
     const band2 = el('div', {},
       el('div', { className: 'brh-marquee-wrap', 'aria-hidden': 'true' },
         el('div', { className: 'brh-marquee-track' }, ...[...mPills, ...mPills].map(([t, c]) => el('span', { className: `brh-mpill ${c}` }, t)))),
       el('div', { className: 'brh-wrap' },
         el('div', { className: 'brh-stats-ribbon brh-reveal' },
-          ...[['36', 'Features Built'], ['6', 'Workflow Desks'], ['18', 'Languages (<1s MT)'], ['10+1', 'AI Fallback Models'], ['17', 'TiDB Cloud Tables'], ['96/96', 'Checks Passed']]
+          ...[['36', 'Built-In Tools'], ['6', 'Guided Stations'], ['18', 'Languages Supported'], ['1-Link', 'Share Q&A & Sign-Off'], ['20', 'Ready Scenarios'], ['100%', 'Quote-Backed']]
             .map(([n, l]) => el('div', { className: 'brh-stat-tile' }, el('div', { className: 'brh-stat-num' }, n), el('div', { className: 'brh-stat-lbl' }, l))))));
 
     // BAND 3: Interactive 6-Desk Office Walkthrough + Integrated Drafting Horizon
@@ -678,9 +682,9 @@
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head is-split' },
           el('div', {},
-            el('span', { className: 'brh-eyebrow' }, 'INTERACTIVE OFFICE WORKFLOW'),
-            el('h2', { className: 'brh-h2' }, 'Walk the 6-desk office.'),
-            el('p', { className: 'brh-lead' }, 'Drag to orbit, click any desk directly, or hit Play Walkthrough to inspect the full workflow.')),
+            el('span', { className: 'brh-eyebrow' }, 'INTERACTIVE WORKFLOW TOUR'),
+            el('h2', { className: 'brh-h2' }, 'Explore all six stations.'),
+            el('p', { className: 'brh-lead' }, 'Orbit the office floor, select any station directly, or start the guided tour to see how every stage connects.')),
           el('div', { className: 'btn-group' },
             playTourBtn,
             el('button', { type: 'button', className: 'btn btn-sm btn-subtle', onClick: () => { stopAutoTour(); tourStep = 0; deskBtns.forEach((b) => b.classList.remove('is-on')); capTxt.textContent = 'Overview · 6 Desks Connected'; capDot.style.background = 'var(--h-accent)'; studio3D?.focusOrder?.(-1, false); } }, '↺ Overview'))),
@@ -710,19 +714,19 @@
       tabsFx,
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'MULTITASKING & PERSISTENCE'),
-          el('h2', { className: 'brh-h2' }, 'Tabbed client projects. Saved per profile.'),
-          el('p', { className: 'brh-lead' }, 'Juggle multiple client briefs simultaneously in color-coded tabs — every edit, quote, and role preference restores cleanly inside your TiDB Cloud profile.')),
+          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'PARALLEL WORKSPACES & PROFILES'),
+          el('h2', { className: 'brh-h2' }, 'One tab per client. Synced to your account.'),
+          el('p', { className: 'brh-lead' }, 'Run multiple client scopes side by side in color-coded tabs — every edit, quote link, and role setting saves cleanly inside your account.')),
         el('div', { className: 'brh-mt-grid' },
           el('div', { className: 'brh-tabs-demo' },
             el('div', { className: 'brh-tabs-bar', role: 'tablist', 'aria-label': 'Sample project tabs' }, ...pTabs, el('a', { className: 'brh-ptab', href: officeHref() }, '+ New Tab')),
             pTabBody),
           el('div', { className: 'brh-acct-card' },
             el('span', { className: 'mono-label accent-text' }, 'ACCOUNTS & WORKSPACE TOOLS'),
-            el('div', { className: 'brh-mini-row' }, el('strong', {}, '👤 Agency vs. Client Role'), el('span', { className: 'stamp stamp-conf' }, 'STORED')),
-            el('div', { className: 'brh-mini-row' }, el('strong', {}, '☁ Save & Restore Projects'), el('span', { className: 'stamp stamp-ink' }, '17 TIDB TABLES')),
-            el('div', { className: 'brh-mini-row' }, el('strong', {}, '⌘K Command Palette & Keys'), el('span', { className: 'stamp stamp-ink' }, '1–6 · CTRL+↵')),
-            el('div', { className: 'brh-mini-row' }, el('strong', {}, '🧪 14 Optional Examples'), el('span', { className: 'stamp stamp-unc' }, 'ODIA / HI / EN')),
+            el('div', { className: 'brh-mini-row' }, el('strong', {}, '🔗 Shareable Q&A Link'), el('span', { className: 'stamp stamp-conf' }, 'ZERO LOGIN')),
+            el('div', { className: 'brh-mini-row' }, el('strong', {}, '👤 Agency vs. Client Role'), el('span', { className: 'stamp stamp-ink' }, 'SAVED')),
+            el('div', { className: 'brh-mini-row' }, el('strong', {}, '☁ Save & Restore Projects'), el('span', { className: 'stamp stamp-ink' }, 'CLOUD SYNCED')),
+            el('div', { className: 'brh-mini-row' }, el('strong', {}, '🧪 20 Ready Scenarios'), el('span', { className: 'stamp stamp-unc' }, 'ODIA / HI / EN')),
             el('div', { className: 'btn-group' },
               el('a', { className: 'btn btn-sm btn-emerald', href: officeHref('?demo_auth=builder') }, '⚡ Demo Builder'),
               el('a', { className: 'btn btn-sm btn-sky', href: officeHref('?demo_auth=client') }, '⚡ Demo Client'))))));
@@ -766,20 +770,27 @@
       guardFx,
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'LIVE INTERACTIVE GUARDRAILS'),
-          el('h2', { className: 'brh-h2' }, 'Test our safety rails right here.')),
+          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'LIVE VERIFICATION LAB'),
+          el('h2', { className: 'brh-h2' }, 'Break it yourself — watch the checks hold.')),
         el('div', { className: 'brh-arena-grid' },
           el('div', { className: 'brh-arena-card is-guard' },
-            el('strong', { style: { fontSize: '17px' } }, 'Anti-Hallucination Verifier'),
+            el('strong', { style: { fontSize: '17px' } }, 'Grounded Claim Check'),
             hOut,
-            el('div', { className: 'btn-group' }, hBtn, el('a', { className: 'btn btn-sm btn-subtle', href: officeHref('?desk=1') }, 'Real Verifier →'))),
+            el('div', { className: 'btn-group' }, hBtn, el('a', { className: 'btn btn-sm btn-subtle', href: officeHref('?desk=1') }, 'Open Verifier →'))),
           el('div', { className: 'brh-arena-card is-creep' },
-            el('strong', { style: { fontSize: '17px' } }, 'Post-Approval “Quick Favor” Shield'),
+            el('strong', { style: { fontSize: '17px' } }, 'Post-Sign-Off Scope Check'),
             el('div', { className: 'btn-group' },
               el('button', { type: 'button', className: 'btn btn-sm btn-subtle', onClick: () => testFavor('Dark mode', '0.5–1d') }, '+ Dark mode'),
               el('button', { type: 'button', className: 'btn btn-sm btn-subtle', onClick: () => testFavor('SMS alerts', '2–3d') }, '+ SMS alerts'),
               el('button', { type: 'button', className: 'btn btn-sm btn-subtle', onClick: () => testFavor('Razorpay', '4–7d') }, '+ Payments')),
-            cOut))));
+            cOut)),
+        el('div', { className: 'brh-arena-card is-creep', style: { marginTop: '18px' } },
+          el('div', { className: 'row-between' },
+            el('div', { className: 'stack', style: { gap: '5px' } },
+              el('span', { className: 'stamp stamp-conf', style: { alignSelf: 'flex-start' } }, 'SHAREABLE Q&A LINK · NO LOGIN NEEDED'),
+              el('strong', { style: { fontSize: '18px' } }, 'Send one link — let anyone answer your open questions inline.'),
+              el('span', { className: 'muted-copy', style: { fontSize: '13.5px', maxWidth: '720px' } }, 'Generate a shareable link for your draft brief and send it to a client, founder, or teammate on WhatsApp, Slack, or Email. They review the scope, pick answers right on the page, and lock the final version from any device — zero signup required.')),
+            el('a', { className: 'brh-key-btn is-sm', href: officeHref('?desk=3') }, 'Try Share Link →')))));
 
     // BAND 6: Full-Bleed Accent 4-Reader Simulator
     const rQuote = el('div', { style: { fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: '800' } });
@@ -792,7 +803,7 @@
         el('div', { className: 'brh-vote-track' }, el('div', { className: 'brh-vote-fill', style: { width: `${p}%` } })))));
       rSynth.textContent = `Question: “${d.q}”`;
     };
-    paintR('modern');
+    paintR('premium');
     const wBtns = Object.keys(READERS_DATA).map((w, i) => el('button', {
       type: 'button', className: `brh-word-btn ${i === 0 ? 'is-on' : ''}`,
       onClick: (ev) => { wBtns.forEach((b) => b.classList.remove('is-on')); ev.currentTarget.classList.add('is-on'); paintR(w); }
@@ -805,12 +816,12 @@
       readersFx,
       el('div', { className: 'brh-wrap brh-readers-split brh-reveal' },
         el('div', { className: 'stack', style: { gap: '12px' } },
-          el('h2', { className: 'brh-h2', style: { color: '#FFFFFF' } }, '“Modern” isn’t one thing.'),
-          el('p', { style: { fontSize: '16px', lineHeight: '1.6', opacity: '0.94' } }, 'See how 4 independent readers interpret vague client words differently — before you quote.'),
+          el('h2', { className: 'brh-h2', style: { color: '#FFFFFF' } }, 'Same phrase. Four different builds.'),
+          el('p', { style: { fontSize: '16px', lineHeight: '1.6', opacity: '0.94' } }, 'Compare how four separate readers interpret subjective client requests before a single line gets quoted.'),
           el('div', { className: 'btn-group' }, ...wBtns)),
-        el('div', { className: 'brh-reader-panel' }, el('span', { className: 'mono-label', style: { color: '#9A220E' } }, '4-READER CONSENSUS'), rQuote, rBars, rSynth)));
+        el('div', { className: 'brh-reader-panel' }, el('span', { className: 'mono-label', style: { color: '#9A220E' } }, 'AMBIGUITY PERSPECTIVE LAB'), rQuote, rBars, rSynth)));
 
-    // BAND 7: Isometric Proof Stack + Chaos->Clarity Morph Slider
+    // BAND 7: Isometric Proof Stack + Scope Maturity Slider (zero real phone/email data!)
     const mBadge = el('span', { className: 'stamp stamp-unc' }, '50% · VERIFYING');
     const mFill = el('div', { className: 'brh-score-fill', style: { width: '58%' } });
     const mScore = el('span', { className: 'mono-label' }, '58%');
@@ -820,17 +831,17 @@
       const n = Number(v); const sc = Math.round(22 + n * 0.72);
       mFill.style.width = `${sc}%`; mScore.textContent = `${sc}%`;
       if (n < 34) {
-        mBadge.className = 'stamp stamp-miss'; mBadge.textContent = `${n}% · CHAOS`;
-        mL.replaceChildren(el('strong', {}, 'Raw WhatsApp Dump'), el('span', {}, 'need simple ecommerce by Friday! ceo@shop.io / 9876543210'));
-        mR.replaceChildren(el('strong', {}, 'Unprotected Promise'), el('span', {}, 'High risk of unpaid creep & missed deadlines.'));
+        mBadge.className = 'stamp stamp-miss'; mBadge.textContent = `${n}% · RAW INPUT`;
+        mL.replaceChildren(el('strong', {}, 'Unstructured Thread'), el('span', {}, 'need store by Friday! name@example.com / 555-0100'));
+        mR.replaceChildren(el('strong', {}, 'Unprotected Estimate'), el('span', {}, 'Open-ended ask invites missed dates and unpaid extras.'));
       } else if (n < 70) {
-        mBadge.className = 'stamp stamp-unc'; mBadge.textContent = `${n}% · VERIFYING`;
-        mL.replaceChildren(el('strong', {}, 'Cleaned & PII Masked'), el('span', {}, '[EMAIL_1] & [PHONE_1] shielded · Contradiction caught.'));
-        mR.replaceChildren(el('strong', {}, 'Hallucination Stripped'), el('span', {}, 'Fake “NFT minting” demoted to Missing.'));
+        mBadge.className = 'stamp stamp-unc'; mBadge.textContent = `${n}% · AUDITING`;
+        mL.replaceChildren(el('strong', {}, 'Cleaned & Shielded'), el('span', {}, '[EMAIL_1] & [PHONE_1] masked · Conflict flagged.'));
+        mR.replaceChildren(el('strong', {}, 'Unsupported Claim Dropped'), el('span', {}, 'Unbacked “NFT minting” demoted to Missing.'));
       } else {
-        mBadge.className = 'stamp stamp-conf'; mBadge.textContent = `${n}% · LOCKED`;
-        mL.replaceChildren(el('strong', {}, 'MCQs Confirmed'), el('span', {}, '1A 5-page store · 2B 5 weeks · 3A Client assets.'));
-        mR.replaceChildren(el('strong', {}, 'SHA-256 Sealed'), el('span', {}, '100% Grounded · DoD ready · Creep shield armed.'));
+        mBadge.className = 'stamp stamp-conf'; mBadge.textContent = `${n}% · BASELINED`;
+        mL.replaceChildren(el('strong', {}, 'Decisions Confirmed'), el('span', {}, '1A 5-page store · 2B 5 weeks · 3A Client assets.'));
+        mR.replaceChildren(el('strong', {}, 'Locked & Signed'), el('span', {}, 'Quote-verified · Handover ready · Creep shield armed.'));
       }
     };
     paintM(50);
@@ -838,12 +849,12 @@
       el('div', { className: 'brh-wrap brh-proof-grid brh-reveal' },
         el('div', { className: 'brh-iso-stage', 'aria-label': '4-layer verification stack' },
           el('div', { className: 'brh-iso-stack' },
-            el('div', { className: 'brh-iso-layer l1' }, el('span', { className: 'brh-iso-title' }, '1. Raw Message'), el('span', { className: 'brh-iso-sub' }, 'PII masked locally')),
-            el('div', { className: 'brh-iso-layer l2' }, el('span', { className: 'brh-iso-title' }, '2. Extraction Engine'), el('span', { className: 'brh-iso-sub' }, '10-model fallback')),
-            el('div', { className: 'brh-iso-layer l3' }, el('span', { className: 'brh-iso-title', style: { color: 'var(--h-accent)' } }, '3. Code Verifier ✓'), el('span', { className: 'brh-iso-sub' }, 'Verified spans only')),
-            el('div', { className: 'brh-iso-layer l4' }, el('span', { className: 'brh-iso-title', style: { color: 'var(--h-conf)' } }, '4. Signed Brief'), el('span', { className: 'brh-iso-sub' }, 'SHA-256 sign-off')))),
+            el('div', { className: 'brh-iso-layer l1' }, el('span', { className: 'brh-iso-title' }, '1. Client Input'), el('span', { className: 'brh-iso-sub' }, 'Privacy masked locally')),
+            el('div', { className: 'brh-iso-layer l2' }, el('span', { className: 'brh-iso-title' }, '2. Structured Draft'), el('span', { className: 'brh-iso-sub' }, 'Backup AI chain')),
+            el('div', { className: 'brh-iso-layer l3' }, el('span', { className: 'brh-iso-title', style: { color: 'var(--h-accent)' } }, '3. Quote Audit ✓'), el('span', { className: 'brh-iso-sub' }, 'Verified spans only')),
+            el('div', { className: 'brh-iso-layer l4' }, el('span', { className: 'brh-iso-title', style: { color: 'var(--h-conf)' } }, '4. Shared & Locked'), el('span', { className: 'brh-iso-sub' }, 'Client sign-off link')))),
         el('div', { className: 'brh-morph-card' },
-          el('span', { className: 'mono-label accent-text' }, 'CHAOS → CLARITY TRANSFORMER'),
+          el('span', { className: 'mono-label accent-text' }, 'SCOPE MATURITY SIMULATOR'),
           el('div', { className: 'brh-morph-bar' }, mBadge, el('input', { type: 'range', min: '0', max: '100', value: '50', className: 'brh-slider', 'aria-label': 'Chaos to clarity slider', onInput: (e) => paintM(e.target.value) }), mScore),
           el('div', { className: 'brh-score-meter' }, mFill),
           el('div', { className: 'grid-2' }, mL, mR))));
@@ -860,14 +871,14 @@
           n.classList.remove('is-active', 'is-cool');
           const s = n.querySelector('.brh-node-state');
           if (actM === 0) { if (s) s.textContent = i === 0 ? '● ACTIVE' : 'STANDBY'; }
-          else if (i < actM) { n.classList.add('is-cool'); if (s) s.textContent = '429 COOLDOWN'; }
+          else if (i < actM) { n.classList.add('is-cool'); if (s) s.textContent = 'BUSY · SKIPPED'; }
           else if (i === actM) { n.classList.add('is-active'); if (s) s.textContent = '● ACTIVE'; }
           else if (s) s.textContent = 'STANDBY';
         });
         if (actM === 0) nodeEls[0].classList.add('is-active');
-        simBtn.textContent = actM === MODEL_CASCADE.length - 1 ? '↺ Reset Chain' : `⚡ Simulate 429 (#${actM + 1})`;
+        simBtn.textContent = actM === MODEL_CASCADE.length - 1 ? '↺ Reset Chain' : `⚡ Try Next Backup (#${actM + 1})`;
       }
-    }, '⚡ Simulate 429 Failover');
+    }, '⚡ Simulate Failover');
     const cascadeFx = el('div', { className: 'brh-band-fx brh-fx-cascade', 'aria-hidden': 'true' },
       el('div', { className: 'brh-radar-ring' }),
       el('div', { className: 'brh-radar-sweep' }));
@@ -876,9 +887,9 @@
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head is-split' },
           el('div', {},
-            el('span', { className: 'brh-eyebrow', style: { color: '#34D399', borderColor: '#34D399', background: 'rgba(16,185,129,0.14)' } }, 'ZERO-DOWNTIME AI ENGINE'),
-            el('h2', { className: 'brh-h2', style: { color: '#FFFFFF' } }, '10 active models + Local Rules fallback.'),
-            el('p', { style: { color: '#94A3B8', maxWidth: '580px' } }, 'Falls down automatically on 400, 403, 404, 429, 5xx, timeouts, or bad JSON — with smart per-model cooldowns.')),
+            el('span', { className: 'brh-eyebrow', style: { color: '#34D399', borderColor: '#34D399', background: 'rgba(16,185,129,0.14)' } }, 'ALWAYS-ON BACKUP ENGINE'),
+            el('h2', { className: 'brh-h2', style: { color: '#FFFFFF' } }, 'Never stuck waiting on one busy model.'),
+            el('p', { style: { color: '#94A3B8', maxWidth: '580px' } }, 'If one AI model is busy or unavailable, BriefReady automatically switches to the next — and keeps working offline with instant local rules.')),
           simBtn),
         el('div', { className: 'brh-cascade-grid' }, ...nodeEls)));
 
@@ -889,16 +900,16 @@
       privFx,
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'PRIVACY & ADVANTAGE'),
-          el('h2', { className: 'brh-h2' }, 'Why teams choose BriefReady over generic AI.')),
+          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'PRIVACY & RELIABILITY'),
+          el('h2', { className: 'brh-h2' }, 'Built for real client work — not chat summaries.')),
         el('div', { className: 'brh-priv-flow' },
-          el('div', { className: 'brh-priv-card' }, el('span', { className: 'mono-label' }, 'ON YOUR DEVICE'), el('strong', {}, 'rahul@okaxis · 98765 43210'), el('span', { className: 'muted-copy', style: { fontSize: '12.5px' } }, 'Real contact & payment details stay local.')),
+          el('div', { className: 'brh-priv-card' }, el('span', { className: 'mono-label' }, 'LOCAL BROWSER'), el('strong', {}, 'sample@example.upi · 555-0100'), el('span', { className: 'muted-copy', style: { fontSize: '12.5px' } }, 'Example contact & payment tokens stay on your device.')),
           el('div', { className: 'brh-priv-arrow', 'aria-hidden': 'true' }, '→'),
           el('div', { className: 'brh-priv-card is-dark' }, el('span', { className: 'mono-label', style: { color: '#38BDF8' } }, 'SENT FOR ANALYSIS'), el('strong', {}, '[UPI_1] · [PHONE_1]'), el('span', { style: { fontSize: '12.5px', color: '#CBD5E1' } }, 'Masked placeholders only across AI & MT APIs.')),
           el('div', { className: 'brh-priv-arrow', 'aria-hidden': 'true' }, '→'),
-          el('div', { className: 'brh-priv-card' }, el('span', { className: 'mono-label conf-text' }, 'RESTORED LOCALLY'), el('strong', {}, 'Locked project brief'), el('span', { className: 'muted-copy', style: { fontSize: '12.5px' } }, 'Quotes align cleanly inside your browser.'))),
+          el('div', { className: 'brh-priv-card' }, el('span', { className: 'mono-label conf-text' }, 'RESTORED LOCALLY'), el('strong', {}, 'Verified project brief'), el('span', { className: 'muted-copy', style: { fontSize: '12.5px' } }, 'Citations stay aligned inside your browser.'))),
         el('div', { className: 'brh-compare' },
-          el('div', { className: 'brh-cmp-row is-head' }, el('span', {}, 'Dimension'), el('span', {}, 'Generic AI Chat'), el('span', {}, 'BriefReady Office')),
+          el('div', { className: 'brh-cmp-row is-head' }, el('span', {}, 'Dimension'), el('span', {}, 'Generic AI Chat'), el('span', {}, 'BriefReady Workspace')),
           ...COMPARE_ROWS.map(([d, b, g]) => el('div', { className: 'brh-cmp-row' }, el('strong', {}, d), el('span', { className: 'brh-cmp-bad' }, `✕ ${b}`), el('span', { className: 'brh-cmp-good' }, `✓ ${g}`))))));
 
     // BAND 10: ALL 36 Features Organized into 6 Balanced Pillar Cards
@@ -908,9 +919,9 @@
       dirFx,
       el('div', { className: 'brh-wrap brh-reveal' },
         el('div', { className: 'brh-sec-head' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'COMPLETE FEATURE DIRECTORY'),
-          el('h2', { className: 'brh-h2' }, 'All 36 features across 6 pillars.'),
-          el('p', { className: 'brh-lead' }, 'Everything neatly organized so judges can scan the entire product in 15 seconds and jump straight into any desk.')),
+          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'FULL CAPABILITY MAP'),
+          el('h2', { className: 'brh-h2' }, 'Thirty-six capabilities, six focused groups.'),
+          el('p', { className: 'brh-lead' }, 'Scan the full platform at a glance and jump straight into any station with a single click.')),
         el('div', { className: 'brh-pillars-grid' },
           ...PILLARS.map((pl) => el('article', { className: 'brh-pillar-card' },
             el('div', { className: 'row-between' }, el('strong', { style: { fontSize: '16.5px' } }, `${pl.ico} ${pl.title}`), el('span', { className: 'stamp stamp-ink' }, `${pl.items.length}`)),
@@ -925,8 +936,8 @@
       langFx,
       el('div', { className: 'brh-wrap stack brh-reveal', style: { gap: '46px' } },
         el('div', {},
-          el('span', { className: 'brh-eyebrow' }, '18 LANGUAGES · INSTANT FREE MT'),
-          el('h2', { className: 'brh-h2', style: { marginBottom: '14px' } }, 'Click any language to translate this page.'),
+          el('span', { className: 'brh-eyebrow' }, '18 LANGUAGES · INSTANT TRANSLATION'),
+          el('h2', { className: 'brh-h2', style: { marginBottom: '14px' } }, 'Preview this entire page in 18 languages.'),
           el('div', { className: 'brh-lang-grid' },
             ...LANGUAGES.map(([c, nat, sub]) => el('button', {
               type: 'button', className: `brh-lang-card ${activeLang === c ? 'is-current' : ''}`, 'data-lang': c,
@@ -935,7 +946,7 @@
         el('div', { className: 'brh-faq-split' },
           el('div', { className: 'stack', style: { gap: '8px' } },
             el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'FAQ'),
-            el('h2', { className: 'brh-h2' }, 'Questions, answered.')),
+            el('h2', { className: 'brh-h2' }, 'Straight answers.')),
           el('div', { className: 'brh-faq-list' }, ...FAQ_DATA.map(([q, a]) => {
             const sumEl = el('summary', { 'aria-expanded': 'false' }, q);
             const detEl = el('details', { className: 'brh-faq-item' }, sumEl, el('div', { className: 'brh-faq-body' }, a));
@@ -949,23 +960,24 @@
       el('div', { className: 'brh-final-spot' }));
     const band12 = el('section', { className: 'brh-final brh-scroll-band' },
       finalFx,
-      el('span', { className: 'brh-eyebrow', style: { color: '#FF8A65', borderColor: '#FF8A65', background: 'rgba(255,85,51,0.14)', position: 'relative', zIndex: 2 } }, 'READY TO LAUNCH'),
-      el('h2', { className: 'brh-h2', style: { color: '#FFFFFF', maxWidth: '720px', position: 'relative', zIndex: 2 } }, 'Your next client brief is waiting.'),
-      el('p', { style: { maxWidth: '580px', color: '#CBD5E1', fontSize: '15.5px', lineHeight: '1.6', position: 'relative', zIndex: 2 } }, 'No signup required. Optional Demo Builder (builder@briefready.demo / Demo@1234) & Demo Client (client@briefready.demo / Demo@1234).'),
+      el('span', { className: 'brh-eyebrow', style: { color: '#FF8A65', borderColor: '#FF8A65', background: 'rgba(255,85,51,0.14)', position: 'relative', zIndex: 2 } }, 'START SCOPING'),
+      el('h2', { className: 'brh-h2', style: { color: '#FFFFFF', maxWidth: '720px', position: 'relative', zIndex: 2 } }, 'Send clearer questions. Ship what you quoted.'),
+      el('p', { style: { maxWidth: '580px', color: '#CBD5E1', fontSize: '15.5px', lineHeight: '1.6', position: 'relative', zIndex: 2 } }, 'Guest mode opens directly. Optional Demo Builder (builder@briefready.demo / Demo@1234) & Demo Client (client@briefready.demo / Demo@1234).'),
       el('div', { className: 'btn-group justify-center', style: { position: 'relative', zIndex: 2 } },
-        el('a', { className: 'brh-key-btn is-white', href: officeHref() }, 'Open Office →'),
+        el('a', { className: 'brh-key-btn is-white', href: officeHref() }, 'Launch Office →'),
         el('a', { className: 'btn btn-emerald', href: officeHref('?demo_auth=builder') }, '⚡ Demo Builder'),
         el('a', { className: 'btn btn-sky', href: officeHref('?demo_auth=client') }, '⚡ Demo Client')));
 
     const footer = el('footer', { className: 'brh-footer' },
       el('div', { className: 'brh-footer-inner' },
-        el('span', {}, '© 2026 BriefReady · AI-assisted requirement office · Human verification required'),
+        el('a', { className: 'brh-footer-brand', href: HOME_URL, 'aria-label': 'BriefReady Home' }, makeBrandLogo('brh-footer-logo')),
+        el('span', {}, '© 2026 BriefReady · AI-assisted requirement workspace · Human verification required'),
         el('div', { className: 'brh-footer-links' },
-          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('office-tour') }, 'Office'),
+          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('office-tour') }, 'Stations'),
           el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('multitask') }, 'Workspaces'),
           el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('all-features') }, 'Features'),
           el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('privacy') }, 'Privacy'),
-          el('a', { href: officeHref() }, 'Open Office →'))));
+          el('a', { href: officeHref() }, 'Launch Office →'))));
 
     root.replaceChildren(rail, navShell, heroBand, band2, band3, band4, band5, band6, band7, band8, band9, band10, band11, band12, footer);
 

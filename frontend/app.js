@@ -2535,6 +2535,29 @@
     if (window.location.protocol === 'file:') {
       document.getElementById('brand-home-btn')?.setAttribute('href', '../index.html');
       document.getElementById('dock-home-btn')?.setAttribute('href', '../index.html');
+      document.querySelectorAll('.br-logo-light, .br-hero-logo.br-logo-light').forEach(img => { img.setAttribute('src', '../assets/briefready-logo-light.png'); });
+      document.querySelectorAll('.br-logo-dark, .br-hero-logo.br-logo-dark').forEach(img => { img.setAttribute('src', '../assets/briefready-logo-dark.png'); });
+    }
+    // On phones (<= 768px), hoist ONLY #bottom-dock directly after #top-hud so ONLY the desk rail sticks on scroll!
+    const dockEl = document.getElementById('bottom-dock');
+    const topHudRef = document.getElementById('top-hud');
+    const hudRowRef = document.querySelector('#top-hud .hud-top-row');
+    const hudActsRef = document.querySelector('#top-hud .hud-actions');
+    const mobileDockMq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+    const syncMobileDock = () => {
+      if (!dockEl || !topHudRef || !hudRowRef || !hudActsRef) return;
+      if (mobileDockMq && mobileDockMq.matches) {
+        if (dockEl.parentElement !== topHudRef.parentElement) {
+          topHudRef.insertAdjacentElement('afterend', dockEl);
+        }
+      } else if (dockEl.parentElement !== hudRowRef) {
+        hudRowRef.insertBefore(dockEl, hudActsRef);
+      }
+    };
+    syncMobileDock();
+    if (mobileDockMq) {
+      if (mobileDockMq.addEventListener) mobileDockMq.addEventListener('change', syncMobileDock);
+      else if (mobileDockMq.addListener) mobileDockMq.addListener(syncMobileDock);
     }
     document.getElementById('brand-home-btn')?.addEventListener('click', (e) => {
       if (e.currentTarget.tagName === 'A') return;

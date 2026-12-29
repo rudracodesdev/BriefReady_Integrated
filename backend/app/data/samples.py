@@ -48,8 +48,8 @@ SAMPLE_REQUESTS: List[Dict[str, Any]] = [
         "project_type": "saas_mvp",
         "client_name": "Northstar Ops",
         "request_text": (
-            "Hi, I'm Priya Nair from Northstar Ops. Reach me at priya.nair@northstar.example "
-            "or +91 98765 43210. Build a scalable web app with role-based login, booking workflow, "
+            "Hi, I'm Jordan Taylor from Northstar Ops. Reach me at jordan.taylor@northstar.example "
+            "or +1-555-0199. Build a scalable web app with role-based login, booking workflow, "
             "and Stripe payments. Target deadline is 20 May 2027 and budget is $12,000. "
             "Please keep it clean and intuitive etc."
         ),

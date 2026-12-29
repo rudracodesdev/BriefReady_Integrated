@@ -751,7 +751,7 @@
       title: '3. Messy WhatsApp + Icebergs + Red Flags',
       sub: 'Timestamp noise, PII (fake), Unlimited revisions, Excel sync',
       category: 'webapp',
-      text: '[12/10/2026, 2:32 pm] Priya: Messages and calls are end-to-end encrypted.\n[12/10/2026, 2:33 pm] Priya: Hi I\'m Priya Nair from Northstar Technologies. Reach me at priya.nair@northstar.example or +91 98765 43210 :rocket:\n[12/10/2026, 2:34 pm] Priya: <Media omitted>\n[12/10/2026, 2:35 pm] Priya: Build a full e-commerce site, super simple, by Friday. Include simple login, sync with Excel, and a blog.\n[12/10/2026, 2:36 pm] Client: Unlimited revisions please and pay after launch! Needs to go viral.',
+      text: '[12/10/2026, 2:32 pm] Jordan: Messages and calls are end-to-end encrypted.\n[12/10/2026, 2:33 pm] Jordan: Hi I\'m Jordan Taylor from Northstar Demo Co. Reach me at jordan.taylor@northstar.example or +1-555-0199 :rocket:\n[12/10/2026, 2:34 pm] Jordan: <Media omitted>\n[12/10/2026, 2:35 pm] Jordan: Build a full e-commerce site, super simple, by Friday. Include simple login, sync with Excel, and a blog.\n[12/10/2026, 2:36 pm] Client: Unlimited revisions please and pay after launch! Needs to go viral.',
       setup: (ps) => {
         if (ps.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(ps.audioUrl);
         ps.audioUrl = null;

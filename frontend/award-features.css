@@ -68,7 +68,7 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
   color: var(--accent);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 .br-ts-chip:hover,
 .br-ts-chip.is-playing {
@@ -340,6 +340,7 @@ html.dark body.approval-mode {
 body.approval-mode #office-canvas,
 body.approval-mode #desk-tether,
 body.approval-mode #top-hud,
+body.approval-mode #bottom-dock,
 body.approval-mode #cam-hint,
 body.approval-mode #hero-stage,
 body.approval-mode #desk-drawer,
@@ -1207,12 +1208,15 @@ html[dir="rtl"] .br-why-line { border-left: none; border-right: 3px solid var(--
   color: var(--ink);
   cursor: pointer;
   font-weight: 600;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 .br-mcq-opt-btn:hover {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 18%, transparent);
 }
+.br-mcq-opt-btn:active { transform: translateY(0) scale(0.98); }
 .br-mcq-opt-btn.is-picked {
   background: var(--conf);
   color: #FFFFFF;
@@ -1227,7 +1231,12 @@ html[dir="rtl"] .br-why-line { border-left: none; border-right: 3px solid var(--
   background: var(--panel);
   color: var(--ink-muted);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.br-toggle-pill:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  transform: translateY(-1px);
 }
 .br-toggle-pill.is-in { background: var(--conf); border-color: var(--conf); color: #FFFFFF; }
 .br-toggle-pill.is-out { background: var(--miss); border-color: var(--miss); color: #FFFFFF; }
