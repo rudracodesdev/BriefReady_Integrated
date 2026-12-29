@@ -1451,8 +1451,8 @@ body.approval-mode .br-footer { display: none !important; }
   html, body {
     height: auto;
     min-height: 100%;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow-x: clip;
+    overflow-y: visible;
   }
   body {
     padding-bottom: 28px;
@@ -1488,9 +1488,10 @@ body.approval-mode .br-footer { display: none !important; }
 
   /* ONLY the Home / Intake / Live Call / ... desk buttons row stays sticky on phones! */
   #bottom-dock {
+    position: -webkit-sticky;
     position: sticky;
     top: 0;
-    z-index: 62;
+    z-index: 65;
     width: 100%;
     border-radius: 0;
     display: flex !important;
@@ -1613,9 +1614,9 @@ body.approval-mode .br-footer { display: none !important; }
   .hud-dot { width: 8px; height: 8px; }
   .brand-title { font-size: 15px; }
   .hud-actions { width: 100%; justify-content: space-between; gap: 5px; flex-wrap: nowrap; }
-  .hud-actions .br-lang-select { flex: 1 1 auto; max-width: 132px; font-size: 10.5px; padding: 5px 6px; }
+  .hud-actions .br-lang-select { flex: 0 0 auto; min-width: 72px; max-width: 92px; font-size: 10px; padding: 5px 4px; }
   .hud-actions .br-tools-wrap { flex: 0 0 auto; }
-  .hud-actions .btn-pill-sm { padding: 5px 8px; font-size: 10.5px; }
+  .hud-actions .btn-pill-sm { padding: 5px 7px; font-size: 10px; }
   .hud-actions .btn-icon { width: 30px; height: 30px; font-size: 13px; flex-shrink: 0; }
   .hero-wordmark { font-size: clamp(26px, 9vw, 40px); }
   .card { padding: 12px; }

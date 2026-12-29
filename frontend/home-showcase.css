@@ -990,19 +990,19 @@ html:not(.dark) .brh-3d-viewport {
   .brh-cmp-row.is-head { display: none; }
 }
 @media (max-width: 560px) {
-  #br-home-root { padding-top: 78px; }
+  #br-home-root { padding-top: 72px; }
   .brh-band, .brh-band-alt, .brh-band-grid, .brh-band-accent, .brh-band-dark { padding: 48px 0; }
   .brh-wrap { padding: 0 14px; }
   .brh-nav-shell { padding: 0 8px; top: 6px; }
-  .brh-nav { padding: 6px 10px 6px 14px; gap: 6px; min-height: 58px; }
-  .brh-brand { padding: 2px 4px; }
-  .brh-brand-logo { height: 40px; max-width: 215px; }
-  .brh-nav-actions { gap: 5px; flex-wrap: nowrap; }
-  .brh-nav-actions .br-lang-select { max-width: 86px; font-size: 10.5px; padding: 5px 5px; }
-  .brh-nav-actions .btn-icon { width: 32px; height: 32px; padding: 0; font-size: 14px; flex-shrink: 0; }
-  .brh-nav-actions .brh-key-btn.is-sm { padding: 6px 10px; font-size: 11px; white-space: nowrap; }
+  .brh-nav { padding: 6px 8px 6px 10px; gap: 6px; min-height: 54px; overflow: hidden; }
+  .brh-brand { padding: 2px; flex-shrink: 1; min-width: 0; }
+  .brh-brand-logo { height: 30px; max-width: 142px; }
+  .brh-nav-actions { gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
+  .brh-nav-actions .br-lang-select { max-width: 74px; font-size: 9.5px; padding: 5px 4px; }
+  .brh-nav-actions .btn-icon { width: 30px; height: 30px; padding: 0; font-size: 13px; flex-shrink: 0; }
+  .brh-nav-actions .brh-key-btn.is-sm { padding: 6px 9px; font-size: 10.5px; white-space: nowrap; }
   .brh-cta-long { display: none; }
-  .brh-hero-band { min-height: calc(100svh - 78px); padding: 28px 0 40px; }
+  .brh-hero-band { min-height: calc(100svh - 72px); padding: 28px 0 40px; }
   .brh-triage-cols { grid-template-columns: minmax(0, 1fr); }
   .brh-pillars-grid { grid-template-columns: minmax(0, 1fr); }
   .brh-iso-stack { width: 220px; height: 220px; }
@@ -1010,12 +1010,12 @@ html:not(.dark) .brh-3d-viewport {
   .brh-3d-hint { font-size: 9.5px; padding: 4px 8px; }
 }
 @media (max-width: 390px) {
-  .brh-brand-logo { height: 34px; max-width: 178px; }
-  .brh-nav { padding: 5px 7px; gap: 4px; }
-  .brh-nav-actions { gap: 4px; }
-  .brh-nav-actions .br-lang-select { max-width: 66px; font-size: 10px; padding: 4px 4px; }
-  .brh-nav-actions .btn-icon { width: 29px; height: 29px; font-size: 13px; }
-  .brh-nav-actions .brh-key-btn.is-sm { padding: 5px 8px; font-size: 10.5px; }
+  .brh-brand-logo { height: 26px; max-width: 120px; }
+  .brh-nav { padding: 5px 6px 5px 8px; gap: 4px; min-height: 48px; }
+  .brh-nav-actions { gap: 3px; }
+  .brh-nav-actions .br-lang-select { max-width: 58px; font-size: 9px; padding: 4px 3px; }
+  .brh-nav-actions .btn-icon { width: 28px; height: 28px; font-size: 12px; }
+  .brh-nav-actions .brh-key-btn.is-sm { padding: 5px 7px; font-size: 10px; }
   .brh-h1 { font-size: clamp(30px, 10vw, 40px); }
   .brh-mock-card { padding: 13px; min-height: 220px; }
   .brh-lang-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
