@@ -1546,41 +1546,6 @@
       }
     }
 
-    // Readiness Score Progression Sparkline
-    const spEl = $('readiness-sparkline-box');
-    if (spEl) {
-      if (!ps.scoreHistory.length) spEl.replaceChildren();
-      else {
-      const pts = ps.scoreHistory;
-      const w = 260; const h = 48;
-      const coords = pts.map((p, i) => {
-        const x = pts.length === 1 ? w / 2 : 12 + (i / (pts.length - 1)) * (w - 24);
-        const y = h - 8 - (Math.max(0, Math.min(100, p.score)) / 100) * (h - 16);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      }).join(' ');
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      svg.setAttribute('class', 'br-sparkline-svg');
-      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      poly.setAttribute('fill', 'none'); poly.setAttribute('stroke', '#10B981'); poly.setAttribute('stroke-width', '2.5');
-      poly.setAttribute('points', coords);
-      svg.appendChild(poly);
-      pts.forEach((p, i) => {
-        const x = pts.length === 1 ? w / 2 : 12 + (i / (pts.length - 1)) * (w - 24);
-        const y = h - 8 - (Math.max(0, Math.min(100, p.score)) / 100) * (h - 16);
-        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', '3.5'); c.setAttribute('fill', '#FF6B4A');
-        svg.appendChild(c);
-      });
-      spEl.replaceChildren(
-        el('div', { className: 'row-between mono-copy' },
-          el('span', {}, 'READINESS PROGRESSION'),
-          el('span', {}, pts.map((p) => `v${p.v}:${p.score}%`).join(' → '))),
-        svg
-      );
-      }
-    }
-
     // Post-Approval Change Request ("Quick Favor") Detector (Feature #25)
     const crPanel = $('change-request-panel');
     if (crPanel) {

@@ -63,6 +63,7 @@ html, body.brh-standalone {
   position: relative;
   width: 100%;
   min-height: 100vh;
+  padding-top: 86px;
   background: var(--h-bg);
   color: var(--h-ink);
   overflow-x: clip;
@@ -84,10 +85,12 @@ html, body.brh-standalone {
   will-change: transform;
 }
 
-/* Floating Architectural Navbar (Upgraded Pill Track + BriefReady Script+Pen Logo) */
+/* Floating Architectural Navbar (Fixed Sticky across all browsers & viewports) */
 .brh-nav-shell {
-  position: sticky;
+  position: fixed;
   top: 12px;
+  left: 0;
+  right: 0;
   z-index: 140;
   padding: 0 18px;
   pointer-events: none;
@@ -95,8 +98,8 @@ html, body.brh-standalone {
 .brh-nav {
   max-width: 1240px;
   margin: 0 auto;
-  min-height: 60px;
-  padding: 8px 16px;
+  min-height: 66px;
+  padding: 6px 16px;
   border-radius: 16px;
   display: flex;
   align-items: center;
@@ -128,18 +131,18 @@ html, body.brh-standalone {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 .brh-brand:hover { transform: translateY(-1px) scale(1.02); background: var(--h-accent-soft); }
-.brh-brand-logo { display: block; height: 36px; width: auto; max-width: 170px; object-fit: contain; }
+.brh-brand-logo { height: 50px; width: auto; max-width: 240px; object-fit: contain; }
 .brh-footer-brand { display: inline-flex; align-items: center; text-decoration: none; transition: opacity 0.16s ease, transform 0.16s ease; }
 .brh-footer-brand:hover { opacity: 0.88; transform: translateY(-1px); }
-.brh-footer-logo { display: block; height: 28px; width: auto; object-fit: contain; }
+.brh-footer-logo { height: 40px; width: auto; max-width: 200px; object-fit: contain; }
 .brh-nav-links {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--h-card-sub) 82%, transparent);
-  border: 1px solid var(--h-line);
+  gap: 6px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
   flex-wrap: nowrap;
   white-space: nowrap;
   min-width: 0;
@@ -980,12 +983,13 @@ html:not(.dark) .brh-3d-viewport {
   .brh-cmp-row.is-head { display: none; }
 }
 @media (max-width: 560px) {
+  #br-home-root { padding-top: 70px; }
   .brh-band, .brh-band-alt, .brh-band-grid, .brh-band-accent, .brh-band-dark { padding: 48px 0; }
   .brh-wrap { padding: 0 14px; }
   .brh-nav-shell { padding: 0 8px; top: 6px; }
   .brh-nav { padding: 6px 10px; gap: 6px; min-height: 52px; }
   .brh-brand { padding: 2px 3px; }
-  .brh-brand-logo { height: 28px; max-width: 118px; }
+  .brh-brand-logo { height: 40px; max-width: 168px; }
   .brh-nav-actions { gap: 5px; flex-wrap: nowrap; }
   .brh-nav-actions .br-lang-select { max-width: 86px; font-size: 10.5px; padding: 5px 5px; }
   .brh-nav-actions .btn-icon { width: 32px; height: 32px; padding: 0; font-size: 14px; flex-shrink: 0; }
@@ -999,7 +1003,7 @@ html:not(.dark) .brh-3d-viewport {
   .brh-3d-hint { font-size: 9.5px; padding: 4px 8px; }
 }
 @media (max-width: 390px) {
-  .brh-brand-logo { height: 24px; max-width: 98px; }
+  .brh-brand-logo { height: 34px; max-width: 136px; }
   .brh-nav { padding: 5px 7px; gap: 4px; }
   .brh-nav-actions { gap: 4px; }
   .brh-nav-actions .br-lang-select { max-width: 66px; font-size: 10px; padding: 4px 4px; }
@@ -1021,6 +1025,7 @@ html:not(.dark) .brh-3d-viewport {
 .brh-scroll-band {
   position: relative;
   overflow: hidden;
+  scroll-margin-top: 90px;
   --sp: 0;
   --exp: 0.7;
 }

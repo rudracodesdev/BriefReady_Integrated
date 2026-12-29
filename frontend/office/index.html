@@ -68,9 +68,7 @@
           <img class="br-logo-img br-logo-light" src="/assets/briefready-logo-light.png" alt="BriefReady" />
           <img class="br-logo-img br-logo-dark" src="/assets/briefready-logo-dark.png" alt="BriefReady" />
         </span>
-        <div>
-          <div id="hud-clarity" class="brand-sub">Needs Clarification</div>
-        </div>
+        <span id="hud-clarity" class="sr-only">Needs Clarification</span>
         <span id="hud-grounding-pill" class="br-hud-pill hide-sm" title="Live Anti-Hallucination Grounding Score">100% GROUNDED</span>
         <span class="sr-only" id="shift-label">DARK OFFICE</span>
         <span class="sr-only" id="hud-verified" data-no-translate="1">0</span>
@@ -153,7 +151,6 @@
 
   <!-- Stylized Floating Hero Section (Visible when no desk is open) -->
   <section id="hero-stage" class="hero-stage" aria-label="BriefReady Overview">
-    <div class="hero-pill">EVIDENCE-FIRST SCOPING OFFICE</div>
     <h1 class="hero-wordmark hero-logo-wrap" aria-label="BriefReady">
       <img class="br-hero-logo br-logo-light" src="/assets/briefready-logo-light.png" alt="BriefReady" />
       <img class="br-hero-logo br-logo-dark" src="/assets/briefready-logo-dark.png" alt="BriefReady" />
@@ -531,7 +528,6 @@
             <div id="scope-alert-box" class="is-hidden"></div>
             <div id="backend-alerts-box" class="stack is-hidden"></div>
             <div id="reply-diff" class="card-sub mono-copy">No reply applied yet.</div>
-            <div id="readiness-sparkline-box" class="stack"></div>
           </div>
         </div>
 
@@ -825,14 +821,6 @@
   <div id="approval-portal-root" class="br-approval-root is-hidden" role="main" aria-label="Client Brief Approval Page"></div>
 
   <div id="toast-stack" aria-live="polite" aria-atomic="true"></div>
-
-  <footer id="br-footer" class="br-footer" aria-label="About BriefReady">
-    <span>AI-assisted · Human verification required</span>
-    <span>·</span>
-    <span>PII masked locally before AI</span>
-    <span>·</span>
-    <span>Built with FastAPI, Three.js &amp; TiDB</span>
-  </footer>
 
   <script defer src="/three.min.js"></script>
   <script defer src="/md-render.js"></script>

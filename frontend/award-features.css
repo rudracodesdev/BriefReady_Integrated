@@ -376,11 +376,6 @@ body.approval-mode #webgl-fallback {
   padding: 8px 10px;
   border-radius: 8px;
 }
-.br-sparkline-svg {
-  width: 100%;
-  height: 54px;
-  display: block;
-}
 .br-chat-bubble {
   padding: 9px 11px;
   border-radius: 9px;

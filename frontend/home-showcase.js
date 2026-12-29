@@ -607,7 +607,6 @@
       heroFx,
       el('div', { className: 'brh-wrap brh-hero-grid' },
         el('div', { className: 'brh-hero-left' },
-          el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'EVIDENCE-FIRST SCOPING WORKSPACE'),
           el('h1', { className: 'brh-h1' }, 'Quote every requirement. ', el('span', { className: 'brh-accent-word' }, 'Guess'), ' nothing.'),
           el('p', { className: 'brh-lead' }, 'BriefReady turns raw emails, chats, docs, voice notes, and sketches into verified project briefs — share one link so clients answer open questions directly and lock scope without guesswork.'),
           el('div', { className: 'btn-group' },

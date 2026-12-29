@@ -164,11 +164,12 @@ html.dark body { background: #070A12; }
 .hud-brand > div { min-width: 0; }
 .hud-brand:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateY(-1px); }
 .br-brand-logos { display: inline-flex; align-items: center; flex-shrink: 0; }
-.br-logo-img { display: block; height: 30px; width: auto; max-width: 142px; object-fit: contain; }
-.br-hero-logo { display: block; height: clamp(58px, 9.2vw, 96px); width: auto; max-width: min(360px, 82vw); object-fit: contain; margin: 0 auto; }
-.br-logo-dark { display: none; }
-html.dark .br-logo-light { display: none; }
-html.dark .br-logo-dark { display: block; }
+.br-logo-img { display: block; height: 44px; width: auto; max-width: 210px; object-fit: contain; }
+.br-hero-logo { display: block; height: clamp(78px, 12vw, 128px); width: auto; max-width: min(440px, 88vw); object-fit: contain; margin: 0 auto; }
+html:not(.dark) .br-logo-dark,
+html.dark .br-logo-light { display: none !important; }
+html:not(.dark) .br-logo-light,
+html.dark .br-logo-dark { display: block !important; }
 .hero-logo-wrap { display: flex; justify-content: center; align-items: center; width: 100%; filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.18)); }
 .hud-dot {
   width: 10px;
@@ -786,18 +787,15 @@ html.dark #desk-drawer { background: transparent !important; }
   .drawer-section .grid-2 > .stack,
   .drawer-section .grid-2 > * { min-width: 0; max-width: 100%; }
   #audit-list {
-    max-height: clamp(520px, 74vh, 760px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 12px 10px 12px 12px;
+    max-height: none;
+    overflow: visible;
+    padding: 12px;
     border: 1px solid color-mix(in srgb, var(--desk-accent) 30%, var(--border-strong));
     border-radius: 14px;
     background: color-mix(in srgb, var(--bg-hud) 52%, transparent);
     backdrop-filter: blur(16px) saturate(135%);
     -webkit-backdrop-filter: blur(16px) saturate(135%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 28px rgba(0, 0, 0, 0.16);
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--desk-accent) 62%, var(--border-strong)) transparent;
   }
   #audit-source-hl { max-height: 360px; overflow-y: auto; }
   #sec-2.is-active {
@@ -1123,7 +1121,7 @@ html.dark #desk-drawer { background: transparent !important; }
 @media (min-width: 1140px) and (max-width: 1519px) {
   .hud-top-row { gap: 6px 8px; padding: 6px 10px; }
   .brand-title { font-size: 16px; }
-  .br-logo-img { height: 27px; max-width: 126px; }
+  .br-logo-img { height: 38px; max-width: 175px; }
   .brand-sub { max-width: 120px; font-size: 10px; }
   .dock-btn { padding: 5px 7px; font-size: 10.5px; }
   .hud-actions { gap: 5px; }
@@ -1435,18 +1433,7 @@ body.approval-mode .br-footer { display: none !important; }
     max-height: none;
     overflow: visible;
   }
-  #audit-list {
-    max-height: clamp(500px, 72vh, 740px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 10px;
-    border: 2px solid var(--border-strong);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--bg-hud) 62%, transparent);
-    backdrop-filter: blur(16px);
-    scrollbar-width: thin;
-  }
-  #mirror-list {
+  #audit-list, #mirror-list {
     max-height: none;
     overflow: visible;
     padding: 10px;
@@ -1480,7 +1467,7 @@ body.approval-mode .br-footer { display: none !important; }
   }
   .hud-top-row { padding: 6px 10px; gap: 6px 8px; flex-wrap: wrap; }
   .hud-brand { padding: 2px 4px; gap: 7px; flex: 1 1 auto; }
-  .br-logo-img { height: 26px; max-width: 120px; }
+  .br-logo-img { height: 34px; max-width: 155px; }
   .brand-title { font-size: 15.5px; }
   .brand-sub { max-width: 130px; font-size: 10px; }
   .hud-actions { width: auto; justify-content: flex-end; flex-wrap: nowrap; gap: 4px; flex-shrink: 0; }
@@ -1572,15 +1559,9 @@ body.approval-mode .br-footer { display: none !important; }
     scroll-margin-top: 56px;
   }
   .drawer-section.is-active { display: flex; }
-  #mirror-list, #brief-fields, #checklist-box, #sec-0 .card, #sec-4 .card {
+  #audit-list, #mirror-list, #brief-fields, #checklist-box, #sec-0 .card, #sec-4 .card {
     max-height: none;
     overflow: visible;
-  }
-  #audit-list {
-    max-height: min(740px, 76vh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
   }
   #audit-list, #mirror-list {
     padding: 10px;
@@ -1627,7 +1608,7 @@ body.approval-mode .br-footer { display: none !important; }
   .proj-tab-name { max-width: 78px; }
   .hud-top-row { padding: 6px 8px; gap: 6px; flex-wrap: wrap; }
   .hud-brand { gap: 6px; padding: 2px; flex: 0 0 auto; }
-  .br-logo-img { height: 24px; max-width: 108px; }
+  .br-logo-img { height: 30px; max-width: 138px; }
   .hud-dot { width: 8px; height: 8px; }
   .brand-title { font-size: 15px; }
   .hud-actions { width: 100%; justify-content: space-between; gap: 5px; flex-wrap: nowrap; }
