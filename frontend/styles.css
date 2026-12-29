@@ -198,12 +198,11 @@ html.dark body { background: #070A12; }
   gap: 6px;
   padding: 5px 14px 6px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--border);
 }
-#project-tabs::-webkit-scrollbar { height: 3px; }
-#project-tabs::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 42%, var(--border)); }
+#project-tabs::-webkit-scrollbar { display: none; }
 .proj-tab-group {
   display: inline-flex;
   align-items: center;
@@ -416,27 +415,24 @@ body.drawer-open .btn-icon {
 #bottom-dock {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--panel-sub) 76%, transparent);
-  border: 1.5px solid color-mix(in srgb, var(--border-strong) 55%, transparent);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--panel-sub) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 48%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   flex: 0 1 auto;
   min-width: 0;
   justify-content: flex-start;
   -webkit-overflow-scrolling: touch;
 }
-#bottom-dock::-webkit-scrollbar { height: 3px; }
-#bottom-dock::-webkit-scrollbar-track { background: transparent; }
-#bottom-dock::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 999px; }
-#bottom-dock::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+#bottom-dock::-webkit-scrollbar { display: none; }
 .dock-sep {
   width: 1px;
-  height: 18px;
+  height: 16px;
   flex-shrink: 0;
   margin: 0 2px;
   background: color-mix(in srgb, var(--border-strong) 65%, transparent);
@@ -444,11 +440,11 @@ body.drawer-open .btn-icon {
 .dock-btn {
   position: relative;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 5px 9px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-muted);
   text-decoration: none;
@@ -817,44 +813,82 @@ html.dark #desk-drawer { background: transparent !important; }
 #desk-drawer.is-open .drawer-section.is-active .card:nth-child(2) { animation-delay: 0.05s; }
 #desk-drawer.is-open .drawer-section.is-active .card:nth-child(3) { animation-delay: 0.1s; }
 
-/* Desk-specific spatial placement — asymmetric framing lets the live 3D office shine around every desk */
-@media (min-width: 1220px) {
-  #desk-drawer.desk-mode-0 {
-    max-width: 1020px;
-    margin-left: clamp(20px, 4vw, 68px);
-    margin-right: auto;
+/* Open-center two-wing framing on wide desktops (>= 1320px) so the active 3D desk shines right through the middle! */
+@media (min-width: 1320px) {
+  #desk-drawer {
+    max-width: 1460px;
+    left: 22px;
+    right: 22px;
   }
-  #desk-drawer.desk-mode-1 {
-    max-width: 1100px;
-    margin-left: auto;
-    margin-right: auto;
+  #desk-drawer .drawer-head {
+    align-self: flex-start;
+    max-width: 660px;
+    padding: 8px 14px;
   }
-  #desk-drawer.desk-mode-2 {
-    max-width: 1080px;
-    margin-left: auto;
-    margin-right: clamp(20px, 3.5vw, 56px);
+  /* Two-wing grid: child 1 in Left Wing, OPEN 3D DESK WINDOW in center, child 2 in Right Wing */
+  #desk-drawer.desk-mode-0 #sec-0 > .grid-2,
+  #desk-drawer.desk-mode-1 #sec-1 > .grid-2,
+  #desk-drawer.desk-mode-3 #sec-3 > .grid-2,
+  #desk-drawer.desk-mode-4 #sec-4 > .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 16vw) minmax(0, 1fr);
+    align-items: start;
+    row-gap: 16px;
+    column-gap: 0;
   }
-  #desk-drawer.desk-mode-3 {
-    max-width: 1080px;
-    margin-left: auto;
-    margin-right: auto;
+  #desk-drawer.desk-mode-0 #sec-0 > .grid-2 > :nth-child(odd),
+  #desk-drawer.desk-mode-1 #sec-1 > .grid-2 > :nth-child(odd),
+  #desk-drawer.desk-mode-3 #sec-3 > .grid-2 > :nth-child(odd),
+  #desk-drawer.desk-mode-4 #sec-4 > .grid-2 > :nth-child(odd) {
+    grid-column: 1;
   }
-  #desk-drawer.desk-mode-4 {
-    max-width: 1060px;
-    margin-left: clamp(20px, 3.5vw, 56px);
-    margin-right: auto;
+  #desk-drawer.desk-mode-0 #sec-0 > .grid-2 > :nth-child(even),
+  #desk-drawer.desk-mode-1 #sec-1 > .grid-2 > :nth-child(even),
+  #desk-drawer.desk-mode-3 #sec-3 > .grid-2 > :nth-child(even),
+  #desk-drawer.desk-mode-4 #sec-4 > .grid-2 > :nth-child(even) {
+    grid-column: 3;
+  }
+  /* Push full-width top stacks slightly lower on tall screens so the center 3D desk & dual monitors show clearly above */
+  #desk-drawer.desk-mode-2 #sec-2,
+  #desk-drawer.desk-mode-3 #sec-3 {
+    padding-top: clamp(0px, 12vh, 110px);
   }
   #desk-drawer.desk-mode-5 {
-    max-width: 780px;
+    max-width: 680px;
     margin-left: auto;
-    margin-right: auto;
+    margin-right: clamp(20px, 3vw, 48px);
   }
 }
 
-@media (min-width: 1020px) {
+@media (min-width: 1220px) and (max-width: 1319px) {
+  #desk-drawer.desk-mode-0,
+  #desk-drawer.desk-mode-4 {
+    max-width: 1020px;
+    margin-left: clamp(18px, 3vw, 48px);
+    margin-right: auto;
+  }
+  #desk-drawer.desk-mode-2 {
+    max-width: 1040px;
+    margin-left: auto;
+    margin-right: clamp(18px, 3vw, 48px);
+  }
+  #desk-drawer.desk-mode-1,
+  #desk-drawer.desk-mode-3 {
+    max-width: 1060px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #desk-drawer.desk-mode-5 {
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: clamp(18px, 3vw, 48px);
+  }
+}
+
+@media (min-width: 1020px) and (max-width: 1319px) {
   #desk-drawer .drawer-head { align-self: flex-start; }
   #desk-drawer.desk-mode-0 .grid-2 {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
     align-items: start;
     gap: 18px;
   }
@@ -867,7 +901,7 @@ html.dark #desk-drawer { background: transparent !important; }
   #desk-drawer.desk-mode-3 .drawer-section.is-active { max-width: 100%; }
   #desk-drawer.desk-mode-3 .grid-2 { grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 18px; }
   #desk-drawer.desk-mode-4 .grid-2 {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
     align-items: start;
     gap: 18px;
   }
@@ -1044,8 +1078,19 @@ html.dark #desk-drawer { background: transparent !important; }
   .hero-stage { width: min(860px, calc(100vw - 48px)); padding: 28px 34px; }
 }
 
-/* Balanced 2-tier header on laptops & tablets (769px - 1559px) */
-@media (min-width: 769px) and (max-width: 1559px) {
+/* Compact desktop Row 2 fit (1140px - 1519px): keeps desks INSIDE Row 2 alongside Brand & Actions! */
+@media (min-width: 1140px) and (max-width: 1519px) {
+  .hud-top-row { gap: 6px 8px; padding: 6px 10px; }
+  .brand-title { font-size: 16px; }
+  .brand-sub { max-width: 120px; font-size: 10px; }
+  .dock-btn { padding: 5px 7px; font-size: 10.5px; }
+  .hud-actions { gap: 5px; }
+  .hud-actions .br-lang-select { max-width: 108px; font-size: 10.5px; padding: 4px 6px; }
+  .hud-actions .btn-pill-sm { padding: 5px 8px; font-size: 10.5px; }
+}
+
+/* Only drop desk rail to Row 3 on narrow tablets (769px - 1139px) */
+@media (min-width: 769px) and (max-width: 1139px) {
   #desk-drawer { left: 14px; right: 14px; }
   .hud-top-row { flex-wrap: wrap; row-gap: 6px; padding: 6px 14px 8px; }
   #bottom-dock {
@@ -1150,10 +1195,10 @@ textarea:focus, input[type="text"]:focus, input[type="email"]:focus, input[type=
 html.dark .card {
   background:
     linear-gradient(160deg, color-mix(in srgb, var(--desk-accent) 6.5%, transparent), transparent 48%),
-    color-mix(in srgb, #0A101E 70%, transparent);
+    color-mix(in srgb, #0A101E 62%, transparent);
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 18px 44px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13);
 }
 .card:hover {
   transform: translateY(-2px);
@@ -1369,7 +1414,7 @@ body.approval-mode .br-footer { display: none !important; }
     overflow-y: auto;
   }
   body {
-    padding-bottom: 88px;
+    padding-bottom: 28px;
   }
   #office-canvas, #desk-tether, #desk-tooltip, #cam-hint, #webgl-fallback, .hero-scroll-cue {
     display: none !important;
@@ -1378,8 +1423,9 @@ body.approval-mode .br-footer { display: none !important; }
     position: sticky;
     top: 0;
     z-index: 60;
+    overflow: visible;
   }
-  .hud-top-row { padding: 6px 10px; gap: 6px 8px; flex-wrap: nowrap; }
+  .hud-top-row { padding: 6px 10px; gap: 6px 8px; flex-wrap: wrap; }
   .hud-brand { padding: 2px 4px; gap: 7px; flex: 1 1 auto; }
   .brand-title { font-size: 15.5px; }
   .brand-sub { max-width: 130px; font-size: 10px; }
@@ -1398,32 +1444,31 @@ body.approval-mode .br-footer { display: none !important; }
     white-space: nowrap;
   }
 
+  /* Keep #bottom-dock IN-FLOW inside #top-hud (backdrop-filter traps position:fixed children!) */
   #bottom-dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 58;
+    position: static;
+    order: 3;
+    flex: 1 0 100%;
     width: 100%;
-    border-radius: 0;
+    border-radius: 10px;
     display: flex !important;
     justify-content: flex-start;
-    gap: 5px;
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: var(--bg-hud);
-    border: none;
-    border-top: 1.5px solid var(--border-strong);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.28);
+    gap: 4px;
+    padding: 4px;
+    background: color-mix(in srgb, var(--panel-sub) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border-strong) 40%, transparent);
+    box-shadow: none;
     overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
+  #bottom-dock::-webkit-scrollbar { display: none; }
   #bottom-dock .dock-btn {
-    padding: 7px 11px;
-    font-size: 12px;
+    padding: 6px 10px;
+    font-size: 11.5px;
     flex-shrink: 0;
   }
-  .dock-sep { height: 20px; }
+  .dock-sep { height: 18px; }
 
   .hero-stage {
     position: relative;
@@ -1479,14 +1524,14 @@ body.approval-mode .br-footer { display: none !important; }
     background: var(--bg-hud);
   }
   #toast-stack {
-    bottom: 76px;
+    bottom: 16px;
     right: 12px;
     left: 12px;
     max-width: none;
   }
   #error-banner {
     top: auto;
-    bottom: 78px;
+    bottom: 16px;
     left: 12px;
     right: 12px;
     transform: none;
