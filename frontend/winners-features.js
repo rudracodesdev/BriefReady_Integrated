@@ -579,10 +579,10 @@
         el('div', { className: 'grid-2' },
           el('div', { className: 'card-sub stack' },
             el('strong', {}, 'What We Agreed (Confirmed)'),
-            ...(conf.length ? conf.map((i) => el('div', { className: 'mono-copy' }, `✓ ${i.label}`)) : [el('div', { className: 'mono-copy' }, 'Pending confirmation')])),
+            ...(conf.length ? conf.map((i) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `✓ ${i.label}`, 'mono-copy') : el('div', { className: 'mono-copy' }, `✓ ${i.label}`)) : [el('div', { className: 'mono-copy' }, 'Pending confirmation')])),
           el('div', { className: 'card-sub stack' },
             el('strong', {}, 'Before I Can Quote (Pending)'),
-            ...(open.length ? open.slice(0, 7).map((i) => el('div', { className: 'mono-copy' }, `• ${i.label}`)) : [el('div', { className: 'mono-copy' }, 'Ready to quote!')]))));
+            ...(open.length ? open.slice(0, 7).map((i) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `• ${i.label}`, 'mono-copy') : el('div', { className: 'mono-copy' }, `• ${i.label}`)) : [el('div', { className: 'mono-copy' }, 'Ready to quote!')]))));
     }
   }
 
@@ -598,8 +598,8 @@
       resEl.replaceChildren(
         el('span', { className: `stamp ${lastReplyCheck.safe ? 'stamp-conf' : 'stamp-miss'}`, style: { alignSelf: 'flex-start' } },
           lastReplyCheck.safe ? `✓ SAFE TO SEND (${lastReplyCheck.score}%)` : `⚠ SAFETY SCORE ${lastReplyCheck.score}%`),
-        ...lastReplyCheck.warnings.map((w) => el('div', { className: 'mono-copy', style: { color: 'var(--miss)' } }, `• "${w.phrase}": ${w.msg}`)),
-        ...lastReplyCheck.missed.map((m) => el('div', { className: 'mono-copy' }, `• Missed open P1 item: ${m}`)));
+        ...lastReplyCheck.warnings.map((w) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `• "${w.phrase}": ${w.msg}`, 'mono-copy') : el('div', { className: 'mono-copy', style: { color: 'var(--miss)' } }, `• "${w.phrase}": ${w.msg}`)),
+        ...lastReplyCheck.missed.map((m) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `• Missed open P1 item: ${m}`, 'mono-copy') : el('div', { className: 'mono-copy' }, `• Missed open P1 item: ${m}`)));
     }
     box.replaceChildren(
       el('div', { className: 'row-between' },

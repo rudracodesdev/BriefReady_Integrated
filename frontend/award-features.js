@@ -1400,7 +1400,7 @@
         el('div', { className: 'br-oos-box stack', style: { gap: '5px' } },
           el('div', { className: 'mono-label', style: { color: 'var(--miss)' } }, `🚫 NOT INCLUDED YET — PENDING CONFIRMATION (${oos.length})`),
           ...(oos.length
-            ? oos.map((i) => el('div', { className: 'mono-copy' }, `• ${i.label} (${i.status.toUpperCase()})`))
+            ? oos.map((i) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `• ${i.label} (${i.status.toUpperCase()})`, 'mono-copy') : el('div', { className: 'mono-copy' }, `• ${i.label} (${i.status.toUpperCase()})`))
             : [el('div', { className: 'mono-copy' }, 'All current findings are confirmed!')])));
     }
 
@@ -1426,7 +1426,7 @@
               renderDesk4Extras();
             }
           }),
-          el('span', {}, d.check))),
+          window.BriefReadyMD ? window.BriefReadyMD.inlineEl('span', d.check) : el('span', {}, d.check))),
         el('div', { className: 'add-row no-print' },
           customInp,
           el('button', {
@@ -1506,7 +1506,8 @@
       if (!ps.mcqEnabled && qPre.dataset.brMcqActive === '1' && qPre.dataset.brPlainBackup) {
         const plain = qPre.dataset.brPlainBackup;
         qPre.dataset.brRawCopy = plain;
-        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, plain, { compact: true });
+        const waBold = proj.fmt === 'whatsapp' || proj.fmt === 'slack';
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, plain, { compact: true, whatsappBold: waBold });
         else qPre.textContent = plain;
         qPre.dataset.brMcqActive = '0';
       }
@@ -1535,7 +1536,8 @@
       if (ps.mcqEnabled && qPre) {
         const mcqRaw = buildMcqMessage(proj);
         qPre.dataset.brRawCopy = mcqRaw;
-        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, mcqRaw, { compact: true });
+        const waBold = proj.fmt === 'whatsapp' || proj.fmt === 'slack';
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, mcqRaw, { compact: true, whatsappBold: waBold });
         else qPre.textContent = mcqRaw;
         qPre.dataset.brMcqActive = '1';
       }
@@ -1592,7 +1594,7 @@
             el('strong', {}, `${a.feature} ("${a.quote}")`),
             el('span', { className: 'stamp stamp-unc' }, a.effort || a.rough_effort || 'TBD'))),
           window.BriefReadyMD
-            ? el('div', { className: 'card-sub' }, window.BriefReadyMD.toElement(r.email || r.draft_replies?.email || '', { compact: true }))
+            ? el('div', { className: 'card-sub' }, window.BriefReadyMD.toElement(r.email || r.draft_replies?.email || '', { compact: true, whatsappBold: true }))
             : el('div', { className: 'card-sub mono-copy', style: { whiteSpace: 'pre-wrap' } }, r.email || r.draft_replies?.email || ''),
           el('div', { className: 'btn-group' },
             el('button', { type: 'button', className: 'btn btn-sm btn-emerald', onClick: () => studio()?.copyText(r.whatsapp || r.draft_replies?.whatsapp || '', 'COPIED WHATSAPP CHANGE ORDER') }, 'Copy WhatsApp'),
@@ -2367,7 +2369,7 @@
             : el('div', { className: 'mono-copy', style: { whiteSpace: 'pre-wrap' } }, data.localized_brief || data.result || '')),
         qs.length ? el('div', { className: 'br-loc-section stack', style: { gap: '3px' } },
           el('strong', {}, 'Client-Language Questions:'),
-          ...qs.map((q) => el('div', { className: 'mono-copy' }, `• ${q}`)),
+          ...qs.map((q) => window.BriefReadyMD ? window.BriefReadyMD.inlineEl('div', `• ${q}`, 'mono-copy') : el('div', { className: 'mono-copy' }, `• ${q}`)),
           el('button', { type: 'button', className: 'btn btn-sm btn-emerald', style: { alignSelf: 'flex-start' }, onClick: () => studio()?.copyText(qs.join('\n'), 'COPIED LOCALIZED QUESTIONS') }, 'Copy Questions')) : null));
     });
 

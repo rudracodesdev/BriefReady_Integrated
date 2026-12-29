@@ -1967,7 +1967,8 @@
         qPre.dataset.brRawCopy = rawQuestions;
         qPre.dataset.brPlainBackup = rawQuestions;
         qPre.dataset.brMcqActive = '0';
-        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, rawQuestions, { compact: true });
+        const waBold = state.fmt === 'whatsapp' || state.fmt === 'slack';
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, rawQuestions, { compact: true, whatsappBold: waBold });
         else qPre.textContent = rawQuestions;
       }
       document.querySelectorAll('.fmt-btn').forEach(b => {
@@ -2358,7 +2359,8 @@
       const prevBtnText = analyzeBtn ? analyzeBtn.textContent : '';
 
       const useAi = apiConfig.engineMode !== 'local';
-      if (apiConfig.online) {
+      // Local Rules mode runs instantaneously in-browser (<25ms) — never blocks 10s on Render/TiDB!
+      if (apiConfig.online && useAi) {
         if (analyzeBtn) {
           analyzeBtn.disabled = true;
           analyzeBtn.textContent = useAi ? 'Analyzing with Gemini...' : 'Analyzing locally...';
@@ -2438,6 +2440,7 @@
         }
       }
 
+      const t0Local = performance.now();
       proj.sourceText = val;
       proj.originalSourceText = val;
       proj.rawUnmaskedText = val;
@@ -2456,7 +2459,23 @@
       renderAllSections();
       selectDesk(1);
       officeCanvas?.spawnPackets('#F59E0B', 4);
-      toast('LOCAL OFFLINE ANALYSIS COMPLETE', true);
+      const localMs = Math.max(1, Math.round(performance.now() - t0Local));
+      if (!useAi) {
+        hideBanner();
+        toast(`LOCAL ANALYSIS COMPLETE (${localMs}ms)`, true);
+        let authTok = '';
+        try { authTok = localStorage.getItem('briefready_auth_token') || ''; } catch { authTok = ''; }
+        if (apiConfig.online && authTok && !authTok.startsWith('local_')) {
+          (async () => {
+            try {
+              const bid = await ensureBackendProject(proj);
+              if (bid) await apiFetch(`/api/v1/projects/${bid}/analyze`, { method: 'POST', timeoutMs: 25000, body: { request_text: val, mask_pii: window.__BR_MASK_PII !== false, use_ai: false } });
+            } catch { /* non-fatal background sync */ }
+          })();
+        }
+      } else {
+        toast(`LOCAL OFFLINE ANALYSIS COMPLETE (${localMs}ms)`, true);
+      }
     }
 
     async function copyText(text, msg) {
@@ -2879,7 +2898,23 @@
       if (!proj.backendId || !fromV || !toV) return;
       try {
         const diff = await apiFetch(`/api/v1/projects/${proj.backendId}/versions/diff?from_version=${fromV}&to_version=${toV}`);
-        diffBox.textContent = JSON.stringify(diff, null, 2);
+        const dLines = [];
+        const scoreFrom = diff.from_readiness_score ?? diff.from_score;
+        const scoreTo = diff.to_readiness_score ?? diff.to_score;
+        if (scoreFrom !== undefined && scoreTo !== undefined) {
+          const delta = Number(scoreTo) - Number(scoreFrom);
+          dLines.push(`### Readiness Change: ${scoreFrom}% → ${scoreTo}% (${delta >= 0 ? `+${delta}` : delta}%)`);
+        }
+        if (diff.summary) dLines.push(`> ${diff.summary}`);
+        const added = diff.added_findings || diff.added || [];
+        const resolved = diff.resolved_findings || diff.confirmed_now || diff.resolved || [];
+        const changed = diff.changed_findings || diff.updated_findings || diff.changed || [];
+        if (Array.isArray(added) && added.length) dLines.push('**Added:**', ...added.map(x => `- ${typeof x === 'string' ? x : (x.title || x.label || x.finding_key || JSON.stringify(x))}`));
+        if (Array.isArray(resolved) && resolved.length) dLines.push('**Resolved / Confirmed:**', ...resolved.map(x => `- [x] ${typeof x === 'string' ? x : (x.title || x.label || x.finding_key || JSON.stringify(x))}`));
+        if (Array.isArray(changed) && changed.length) dLines.push('**Updated:**', ...changed.map(x => `- ${typeof x === 'string' ? x : (x.title || x.label || `${x.field || x.finding_key}: ${x.from ?? ''} → ${x.to ?? ''}`)}`));
+        const renderedMd = dLines.length ? dLines.join('\n') : Object.entries(diff).map(([k, v]) => `- **${k.replace(/_/g, ' ')}:** ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n');
+        if (window.BriefReadyMD) window.BriefReadyMD.render(diffBox, renderedMd, { compact: true });
+        else diffBox.textContent = renderedMd;
       } catch (err) {
         diffBox.textContent = `Diff error: ${err.message}`;
       }
@@ -3854,9 +3889,10 @@
       getDefaultApiBase: () => DEFAULT_API_BASE
     });
 
-    // Honor deep-link query params from standalone home.html (?desk=0..5, ?role=client|freelancer, ?demo=1, ?demo_auth=builder|client)
+    // Honor deep-link query params from home page (?desk=0..5, ?role=client|freelancer, ?demo=1, ?demo_auth=builder|client)
     try {
       const qp = new URLSearchParams(window.location.search);
+      const hasOneShot = qp.has('role') || qp.has('demo') || qp.has('demo_auth') || qp.has('desk');
       if (qp.get('role') === 'client') setTimeout(() => document.querySelector('.role-btn[data-role="client"]')?.click(), 120);
       else if (qp.get('role') === 'freelancer') setTimeout(() => document.querySelector('.role-btn[data-role="freelancer"]')?.click(), 120);
       if (qp.get('demo') === '1') setTimeout(() => document.getElementById('hero-demo-btn')?.click(), 180);
@@ -3865,6 +3901,10 @@
       else if (qp.has('desk')) {
         const dIdx = Number(qp.get('desk'));
         if (Number.isInteger(dIdx) && dIdx >= 0 && dIdx <= 5) setTimeout(() => selectDesk(dIdx), 160);
+      }
+      // Clean URL bar back to /office after consuming one-shot params (keep ?approve= & #brief= intact!)
+      if (!qp.has('approve') && !window.location.hash.startsWith('#brief=') && (hasOneShot || window.location.hash)) {
+        window.history.replaceState(null, '', window.location.pathname);
       }
     } catch { /* ignore */ }
 

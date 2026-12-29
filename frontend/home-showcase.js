@@ -534,18 +534,29 @@
     themeBtn = el('button', { type: 'button', className: 'btn btn-icon', 'aria-label': 'Toggle theme', onClick: () => applyTheme(!document.documentElement.classList.contains('dark')) },
       document.documentElement.classList.contains('dark') ? '☀️' : '🌙');
 
+    // Clean smooth section scroll helper — zero #... clutter in the address bar!
+    const scrollToSection = (id) => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        if (window.location.hash && !window.location.hash.startsWith('#brief=')) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch { /* ignore */ }
+    };
+
     // Navbar
     const navShell = el('div', { className: 'brh-nav-shell' },
       el('header', { className: 'brh-nav' },
         el('a', { className: 'brh-brand', href: HOME_URL, title: 'BriefReady Home' },
           el('span', { className: 'brh-brand-dot', 'aria-hidden': 'true' }), 'BriefReady'),
         el('nav', { className: 'brh-nav-links', 'aria-label': 'Sections' },
-          el('a', { className: 'brh-nav-link', href: '#office-tour' }, 'Office'),
-          el('a', { className: 'brh-nav-link', href: '#multitask' }, 'Workspaces'),
-          el('a', { className: 'brh-nav-link', href: '#arena' }, 'Try Live'),
-          el('a', { className: 'brh-nav-link', href: '#all-features' }, 'Features'),
-          el('a', { className: 'brh-nav-link', href: '#faq' }, 'FAQ')),
-        el('div', { className: 'brh-nav-actions' }, langSel, themeBtn, el('a', { className: 'brh-key-btn is-sm', href: officeHref() }, 'Open Office →'))));
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('office-tour') }, 'Office'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('multitask') }, 'Workspaces'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('arena') }, 'Try Live'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('all-features') }, 'Features'),
+          el('button', { type: 'button', className: 'brh-nav-link', onClick: () => scrollToSection('faq') }, 'FAQ')),
+        el('div', { className: 'brh-nav-actions' }, langSel, themeBtn, el('a', { className: 'brh-key-btn is-sm', href: officeHref() }, el('span', { className: 'brh-cta-long' }, 'Open '), 'Office →'))));
 
     // BAND 1: Compact Hero + Interactive 4-Stage Mockup + Integrated Drafting Floor Scene
     const mockCard = el('div', { className: 'brh-mock-card' });
@@ -950,11 +961,23 @@
       el('div', { className: 'brh-footer-inner' },
         el('span', {}, '© 2026 BriefReady · AI-assisted requirement office · Human verification required'),
         el('div', { className: 'brh-footer-links' },
-          el('a', { href: '#office-tour' }, 'Office'), el('a', { href: '#multitask' }, 'Workspaces'),
-          el('a', { href: '#all-features' }, 'Features'), el('a', { href: '#privacy' }, 'Privacy'),
+          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('office-tour') }, 'Office'),
+          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('multitask') }, 'Workspaces'),
+          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('all-features') }, 'Features'),
+          el('button', { type: 'button', className: 'brh-footer-btn', onClick: () => scrollToSection('privacy') }, 'Privacy'),
           el('a', { href: officeHref() }, 'Open Office →'))));
 
     root.replaceChildren(rail, navShell, heroBand, band2, band3, band4, band5, band6, band7, band8, band9, band10, band11, band12, footer);
+
+    // If someone arrived via a legacy #section hash, scroll cleanly & strip the hash from the URL bar
+    try {
+      const h = window.location.hash;
+      if (h && h.length > 1 && !h.startsWith('#brief=')) {
+        const target = document.getElementById(decodeURIComponent(h.slice(1)));
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      }
+    } catch { /* ignore */ }
 
     // Mount interactive 6-desk office walkthrough inside Band 3
     studio3D = mountInteractive3D(
