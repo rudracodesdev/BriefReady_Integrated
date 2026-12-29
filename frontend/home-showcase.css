@@ -131,10 +131,10 @@ html, body.brh-standalone {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 .brh-brand:hover { transform: translateY(-1px) scale(1.02); background: var(--h-accent-soft); }
-.brh-brand-logo { height: 62px; width: auto; max-width: 280px; object-fit: contain; }
+.brh-brand-logo { height: 54px; width: auto; max-width: 310px; object-fit: contain; }
 .brh-footer-brand { display: inline-flex; align-items: center; text-decoration: none; transition: opacity 0.16s ease, transform 0.16s ease; }
 .brh-footer-brand:hover { opacity: 0.88; transform: translateY(-1px); }
-.brh-footer-logo { height: 48px; width: auto; max-width: 220px; object-fit: contain; }
+.brh-footer-logo { height: 44px; width: auto; max-width: 240px; object-fit: contain; }
 .brh-nav-links {
   display: flex;
   align-items: center;
@@ -153,8 +153,10 @@ html, body.brh-standalone {
   border: 1px solid transparent;
   background: transparent;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
   color: var(--h-muted);
   text-decoration: none;
   white-space: nowrap;
@@ -170,7 +172,8 @@ html, body.brh-standalone {
 }
 .brh-nav-link:active { transform: translateY(0) scale(0.98); }
 .brh-nav-actions { flex-shrink: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
-.brh-nav-actions .br-lang-select { max-width: 138px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.brh-nav-actions .br-lang-select { max-width: 146px; text-transform: uppercase; letter-spacing: 0.03em; font-weight: 700; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.brh-nav-actions .brh-key-btn { text-transform: uppercase; letter-spacing: 0.04em; }
 .brh-nav-actions .br-lang-select:hover { border-color: var(--h-accent); }
 
 /* Tactile Architectural Keycap Buttons */
@@ -993,7 +996,7 @@ html:not(.dark) .brh-3d-viewport {
   .brh-nav-shell { padding: 0 8px; top: 6px; }
   .brh-nav { padding: 6px 10px 6px 14px; gap: 6px; min-height: 58px; }
   .brh-brand { padding: 2px 4px; }
-  .brh-brand-logo { height: 48px; max-width: 184px; }
+  .brh-brand-logo { height: 40px; max-width: 215px; }
   .brh-nav-actions { gap: 5px; flex-wrap: nowrap; }
   .brh-nav-actions .br-lang-select { max-width: 86px; font-size: 10.5px; padding: 5px 5px; }
   .brh-nav-actions .btn-icon { width: 32px; height: 32px; padding: 0; font-size: 14px; flex-shrink: 0; }
@@ -1007,7 +1010,7 @@ html:not(.dark) .brh-3d-viewport {
   .brh-3d-hint { font-size: 9.5px; padding: 4px 8px; }
 }
 @media (max-width: 390px) {
-  .brh-brand-logo { height: 40px; max-width: 148px; }
+  .brh-brand-logo { height: 34px; max-width: 178px; }
   .brh-nav { padding: 5px 7px; gap: 4px; }
   .brh-nav-actions { gap: 4px; }
   .brh-nav-actions .br-lang-select { max-width: 66px; font-size: 10px; padding: 4px 4px; }
