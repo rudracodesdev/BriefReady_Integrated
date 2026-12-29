@@ -63,7 +63,7 @@ html, body.brh-standalone {
   position: relative;
   width: 100%;
   min-height: 100vh;
-  padding-top: 86px;
+  padding-top: 96px;
   background: var(--h-bg);
   color: var(--h-ink);
   overflow-x: clip;
@@ -98,8 +98,8 @@ html, body.brh-standalone {
 .brh-nav {
   max-width: 1240px;
   margin: 0 auto;
-  min-height: 66px;
-  padding: 6px 16px;
+  min-height: 76px;
+  padding: 6px 18px 6px 24px;
   border-radius: 16px;
   display: flex;
   align-items: center;
@@ -121,7 +121,7 @@ html, body.brh-standalone {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: 3px 6px;
+  padding: 4px 10px 4px 12px;
   border-radius: 10px;
   text-decoration: none;
   white-space: nowrap;
@@ -131,10 +131,10 @@ html, body.brh-standalone {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 .brh-brand:hover { transform: translateY(-1px) scale(1.02); background: var(--h-accent-soft); }
-.brh-brand-logo { height: 50px; width: auto; max-width: 240px; object-fit: contain; }
+.brh-brand-logo { height: 62px; width: auto; max-width: 280px; object-fit: contain; }
 .brh-footer-brand { display: inline-flex; align-items: center; text-decoration: none; transition: opacity 0.16s ease, transform 0.16s ease; }
 .brh-footer-brand:hover { opacity: 0.88; transform: translateY(-1px); }
-.brh-footer-logo { height: 40px; width: auto; max-width: 200px; object-fit: contain; }
+.brh-footer-logo { height: 48px; width: auto; max-width: 220px; object-fit: contain; }
 .brh-nav-links {
   display: flex;
   align-items: center;
@@ -327,12 +327,16 @@ html.dark .brh-key-btn {
    BAND 1: Tight Hero + Live Interactive 3-Stage Story Card
    ========================================================================= */
 .brh-hero-band {
-  padding: 42px 0 58px;
+  min-height: calc(100svh - 96px);
+  display: flex;
+  align-items: center;
+  padding: 36px 0 48px;
   background:
     radial-gradient(ellipse 68% 46% at 80% 10%, var(--h-accent-soft), transparent 70%),
     var(--h-bg);
 }
 .brh-hero-grid {
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
   gap: 40px;
@@ -983,19 +987,19 @@ html:not(.dark) .brh-3d-viewport {
   .brh-cmp-row.is-head { display: none; }
 }
 @media (max-width: 560px) {
-  #br-home-root { padding-top: 70px; }
+  #br-home-root { padding-top: 78px; }
   .brh-band, .brh-band-alt, .brh-band-grid, .brh-band-accent, .brh-band-dark { padding: 48px 0; }
   .brh-wrap { padding: 0 14px; }
   .brh-nav-shell { padding: 0 8px; top: 6px; }
-  .brh-nav { padding: 6px 10px; gap: 6px; min-height: 52px; }
-  .brh-brand { padding: 2px 3px; }
-  .brh-brand-logo { height: 40px; max-width: 168px; }
+  .brh-nav { padding: 6px 10px 6px 14px; gap: 6px; min-height: 58px; }
+  .brh-brand { padding: 2px 4px; }
+  .brh-brand-logo { height: 48px; max-width: 184px; }
   .brh-nav-actions { gap: 5px; flex-wrap: nowrap; }
   .brh-nav-actions .br-lang-select { max-width: 86px; font-size: 10.5px; padding: 5px 5px; }
   .brh-nav-actions .btn-icon { width: 32px; height: 32px; padding: 0; font-size: 14px; flex-shrink: 0; }
   .brh-nav-actions .brh-key-btn.is-sm { padding: 6px 10px; font-size: 11px; white-space: nowrap; }
   .brh-cta-long { display: none; }
-  .brh-hero-band { padding: 26px 0 44px; }
+  .brh-hero-band { min-height: calc(100svh - 78px); padding: 28px 0 40px; }
   .brh-triage-cols { grid-template-columns: minmax(0, 1fr); }
   .brh-pillars-grid { grid-template-columns: minmax(0, 1fr); }
   .brh-iso-stack { width: 220px; height: 220px; }
@@ -1003,7 +1007,7 @@ html:not(.dark) .brh-3d-viewport {
   .brh-3d-hint { font-size: 9.5px; padding: 4px 8px; }
 }
 @media (max-width: 390px) {
-  .brh-brand-logo { height: 34px; max-width: 136px; }
+  .brh-brand-logo { height: 40px; max-width: 148px; }
   .brh-nav { padding: 5px 7px; gap: 4px; }
   .brh-nav-actions { gap: 4px; }
   .brh-nav-actions .br-lang-select { max-width: 66px; font-size: 10px; padding: 4px 4px; }

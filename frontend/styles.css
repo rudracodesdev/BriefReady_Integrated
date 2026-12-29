@@ -154,7 +154,7 @@ html.dark body { background: #070A12; }
   text-decoration: none;
   text-align: left;
   cursor: pointer;
-  padding: 4px 6px;
+  padding: 4px 10px 4px 18px;
   border-radius: 8px;
   flex-shrink: 0;
   min-width: 0;
@@ -164,8 +164,8 @@ html.dark body { background: #070A12; }
 .hud-brand > div { min-width: 0; }
 .hud-brand:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateY(-1px); }
 .br-brand-logos { display: inline-flex; align-items: center; flex-shrink: 0; }
-.br-logo-img { display: block; height: 44px; width: auto; max-width: 210px; object-fit: contain; }
-.br-hero-logo { display: block; height: clamp(78px, 12vw, 128px); width: auto; max-width: min(440px, 88vw); object-fit: contain; margin: 0 auto; }
+.br-logo-img { display: block; height: 54px; width: auto; max-width: 245px; object-fit: contain; }
+.br-hero-logo { display: block; height: clamp(104px, 14vw, 168px); width: auto; max-width: min(560px, 90vw); object-fit: contain; margin: 0 auto; }
 html:not(.dark) .br-logo-dark,
 html.dark .br-logo-light { display: none !important; }
 html:not(.dark) .br-logo-light,
@@ -1121,7 +1121,7 @@ html.dark #desk-drawer { background: transparent !important; }
 @media (min-width: 1140px) and (max-width: 1519px) {
   .hud-top-row { gap: 6px 8px; padding: 6px 10px; }
   .brand-title { font-size: 16px; }
-  .br-logo-img { height: 38px; max-width: 175px; }
+  .br-logo-img { height: 44px; max-width: 195px; }
   .brand-sub { max-width: 120px; font-size: 10px; }
   .dock-btn { padding: 5px 7px; font-size: 10.5px; }
   .hud-actions { gap: 5px; }
@@ -1466,8 +1466,8 @@ body.approval-mode .br-footer { display: none !important; }
     overflow: visible;
   }
   .hud-top-row { padding: 6px 10px; gap: 6px 8px; flex-wrap: wrap; }
-  .hud-brand { padding: 2px 4px; gap: 7px; flex: 1 1 auto; }
-  .br-logo-img { height: 34px; max-width: 155px; }
+  .hud-brand { padding: 2px 6px 2px 10px; gap: 7px; flex: 1 1 auto; }
+  .br-logo-img { height: 38px; max-width: 165px; }
   .brand-title { font-size: 15.5px; }
   .brand-sub { max-width: 130px; font-size: 10px; }
   .hud-actions { width: auto; justify-content: flex-end; flex-wrap: nowrap; gap: 4px; flex-shrink: 0; }
@@ -1607,8 +1607,8 @@ body.approval-mode .br-footer { display: none !important; }
 @media (max-width: 440px) {
   .proj-tab-name { max-width: 78px; }
   .hud-top-row { padding: 6px 8px; gap: 6px; flex-wrap: wrap; }
-  .hud-brand { gap: 6px; padding: 2px; flex: 0 0 auto; }
-  .br-logo-img { height: 30px; max-width: 138px; }
+  .hud-brand { gap: 6px; padding: 2px 4px 2px 8px; flex: 0 0 auto; }
+  .br-logo-img { height: 34px; max-width: 146px; }
   .hud-dot { width: 8px; height: 8px; }
   .brand-title { font-size: 15px; }
   .hud-actions { width: 100%; justify-content: space-between; gap: 5px; flex-wrap: nowrap; }
