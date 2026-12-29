@@ -271,10 +271,12 @@
         continue;
       }
 
-      // Ordered list 1. 2.
+      // Ordered list 1. 2. (preserve explicit starting number so items separated by options/paragraphs don't reset to 1!)
       if (isOrdLine(trimmed)) {
         const ol = document.createElement('ol');
         ol.className = 'br-md-ol';
+        const firstOm = /^(\d+)[.)]\s+/.exec(trimmed);
+        if (firstOm && Number(firstOm[1]) > 1) ol.start = Number(firstOm[1]);
         while (i < lines.length && isOrdLine(lines[i].trim())) {
           const rawItem = lines[i].trim().replace(/^\d+[.)]\s+/, '');
           const li = document.createElement('li');

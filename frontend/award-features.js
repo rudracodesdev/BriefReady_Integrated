@@ -566,21 +566,9 @@
       ? `All key details for ${proj.name} are complete — ready to send to the team for a quote!`
       : `All key decisions for ${proj.name} are confirmed! Ready for final sign-off.`;
     if (isClient) {
-      if (tone === 'whatsapp') {
-        return `Hi team! Here are the open details for *${proj.name}* I still need to confirm with you:\n\n` + mcqs.map((m) => `*${m.n}. ${m.label}*\n${m.opts.join('\n')}`).join('\n\n') + '\n\nCan we align on these before you quote?';
-      }
-      if (tone === 'slack') {
-        return `*${proj.name} — Client Alignment Checklist*\n\n` + mcqs.map((m) => `*${m.n}. ${m.label}*\n> ${m.opts.join('\n> ')}`).join('\n\n');
-      }
-      return `Subject: Aligning remaining details for ${proj.name}\n\nHi team,\n\nI ran a quick completeness check on my brief. Here are the remaining choices I'd like to confirm with you:\n\n` + mcqs.map((m) => `${m.n}. ${m.label}\n   ${m.opts.join('\n   ')}`).join('\n\n') + '\n\nThanks!';
+      return `Hi team,\n\nHere are the remaining choices for ${proj.name} I'd like to confirm with you:\n\n` + mcqs.map((m) => `${m.n}. ${m.label}\n${m.opts.join('\n')}`).join('\n\n') + '\n\nThanks!';
     }
-    if (tone === 'whatsapp') {
-      return `Hey! Quick A/B/C check for *${proj.name}* (just reply e.g. 1A, 2B):\n\n` + mcqs.map((m) => `*${m.n}. [${m.prio}] ${m.label}*\n${m.q}\n${m.opts.join('\n')}`).join('\n\n');
-    }
-    if (tone === 'slack') {
-      return `*BriefReady A/B/C Check — ${proj.name}* (reply in thread: \`1A, 2B\`)\n\n` + mcqs.map((m) => `*[${m.prio}] ${m.n}. ${m.label}* — ${m.q}\n> ${m.opts.join('\n> ')}`).join('\n\n');
-    }
-    return `Subject: Quick A/B/C clarifications before starting ${proj.name}\n\nHi,\n\nTo lock scope and timeline smoothly, just reply with your picks (e.g. 1A, 2B):\n\n` + mcqs.map((m) => `${m.n}. [${m.prio}] ${m.label}\n   ${m.q}\n   ${m.opts.join('\n   ')}`).join('\n\n') + '\n\nThanks!';
+    return `Hi,\n\nTo lock scope and timeline for ${proj.name}, just reply with your picks (e.g. 1A, 2B):\n\n` + mcqs.map((m) => `${m.n}. [${m.prio}] ${m.label}\n${m.q}\n${m.opts.join('\n')}`).join('\n\n') + '\n\nThanks!';
   }
 
   function buildDoDList(proj, ps) {
@@ -1524,14 +1512,29 @@
             }
           }),
           'Multiple-Choice A/B/C Question Mode'),
-        el('button', {
-          type: 'button',
-          className: 'btn btn-sm btn-sky',
-          onClick: () => {
-            const qp = $('questions-pre');
-            studio()?.copyText(qp?.dataset?.brRawCopy || qp?.textContent || '', 'COPIED A/B/C QUESTIONS');
-          }
-        }, 'Copy Tone Message')
+        el('div', { className: 'btn-group' },
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-emerald',
+            onClick: () => {
+              const qp = $('questions-pre');
+              const raw = qp?.dataset?.brRawCopy || qp?.textContent || '';
+              studio()?.copyText(window.BriefReadyMD ? window.BriefReadyMD.strip(raw) : raw, 'COPIED PLAIN-TEXT MESSAGE');
+            }
+          }, 'Copy Plain Text'),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-sm btn-sky',
+            onClick: async () => {
+              const qp = $('questions-pre');
+              const raw = qp?.dataset?.brRawCopy || qp?.textContent || '';
+              const plain = window.BriefReadyMD ? window.BriefReadyMD.strip(raw) : raw;
+              if (navigator.share) {
+                try { await navigator.share({ title: proj.name, text: plain }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+              }
+              studio()?.copyText(plain, 'PLAIN TEXT COPIED — READY TO SHARE');
+            }
+          }, 'Share as Text'))
       );
       if (ps.mcqEnabled && qPre) {
         const mcqRaw = buildMcqMessage(proj);

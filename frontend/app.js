@@ -536,27 +536,11 @@
       const conf = (project.items || []).filter(i => i.status === STATUS.CONFIRMED);
       const confList = conf.length ? conf.map(i => `- ${i.label}${i.quote ? `: ${i.quote}` : ''}`).join('\n') : '- (See message attached)';
       const pendList = [...b, ...s];
-      if (project.fmt === 'whatsapp') {
-        return `Hi team! Here is my project brief for *${project.name}*:\n\n*WHAT I ALREADY SHARED:*\n${confList}\n\n*STILL TO CONFIRM WITH YOU:*\n${fmtList(pendList, false)}\n\nLet me know once you're ready to share a quote & timeline!`;
-      }
-      if (project.fmt === 'slack') {
-        return `*${project.name} — Client Brief Update*\n\n*Confirmed details:*\n${confList}\n\n*Open questions to align on:*\n${fmtList(pendList, false)}`;
-      }
-      return `Subject: Project details & open items for ${project.name}\n\nHi team,\n\nHere is what I can confirm so far for ${project.name}:\n${confList}\n\nPlease let me know your thoughts on these remaining items so we can lock scope & timeline:\n${fmtList(pendList, true)}\n\nThanks!`;
+      return `Hi team,\n\nHere is my project brief for ${project.name}:\n\nWHAT I ALREADY SHARED:\n${confList}\n\nSTILL TO CONFIRM WITH YOU:\n${fmtList(pendList, true)}\n\nLet me know once you're ready to share a quote and timeline!`;
     }
-    if (project.fmt === 'whatsapp') {
-      if (b.length) sections.push(`*MUST-ASK BLOCKERS (P1):*\n${fmtList(b, true)}`);
-      if (s.length) sections.push(`*FOLLOW-UP CLARIFICATIONS:*\n${fmtList(s, false)}`);
-      return `Hi! Before I send a quote & timeline for ${project.name}, could you confirm these?\n\n${sections.join('\n\n')}`;
-    }
-    if (project.fmt === 'slack') {
-      if (b.length) sections.push(`MUST-ASK BLOCKERS (P1)\n${fmtList(b, false)}`);
-      if (s.length) sections.push(`FOLLOW-UP CLARIFICATIONS\n${fmtList(s, false)}`);
-      return `${PRODUCT_NAME} Clarification Check (${project.name})\n\n${sections.join('\n\n')}`;
-    }
-    if (b.length) sections.push(`MUST-ASK BLOCKERS (P1)\n${fmtList(b, true)}`);
-    if (s.length) sections.push(`FOLLOW-UP CLARIFICATIONS\n${fmtList(s, true)}`);
-    return `Subject: Quick clarifications before finalizing ${project.name}\n\nHi,\n\nBefore locking scope and timeline, please confirm the items below:\n\n${sections.join('\n\n')}\n\nThanks!`;
+    if (b.length) sections.push(`MUST-ASK BLOCKERS (P1):\n${fmtList(b, true)}`);
+    if (s.length) sections.push(`FOLLOW-UP CLARIFICATIONS:\n${fmtList(s, true)}`);
+    return `Hi,\n\nBefore I lock scope and timeline for ${project.name}, could you confirm the items below?\n\n${sections.join('\n\n')}\n\nThanks!`;
   }
 
   function parseBriefBudgetInput(raw) {
@@ -1699,21 +1683,21 @@
       const sbEl = document.getElementById('signoff-banner');
       if (openBlockers.length) {
         sbEl.style.borderColor = 'var(--miss)';
-        sbEl.style.background = 'var(--miss-bg)';
+        sbEl.style.background = 'color-mix(in srgb, var(--miss-bg) 48%, color-mix(in srgb, var(--panel) 88%, transparent))';
         sbEl.replaceChildren(
           el('div', {},
             el('div', { className: 'mono-label', style: { color: 'var(--miss)' } }, 'SCOPE COMPLETENESS CHECK'),
-            el('div', { style: { fontSize: '13px', fontWeight: '700' } }, `${openBlockers.length} unconfirmed field(s)`),
-            el('div', { className: 'muted-copy' }, `Unconfirmed: ${openBlockers.map(b => b.label).join(', ')}`)),
+            el('div', { style: { fontSize: '13.5px', fontWeight: '800', color: 'var(--ink)' } }, `${openBlockers.length} unconfirmed field(s)`),
+            el('div', { style: { fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '2px' } }, `Unconfirmed: ${openBlockers.map(b => b.label).join(', ')}`)),
           el('span', { className: 'stamp stamp-miss' }, '✕ INCOMPLETE'));
       } else {
         sbEl.style.borderColor = 'var(--conf)';
-        sbEl.style.background = 'var(--conf-bg)';
+        sbEl.style.background = 'color-mix(in srgb, var(--conf-bg) 46%, color-mix(in srgb, var(--panel) 88%, transparent))';
         sbEl.replaceChildren(
           el('div', {},
             el('div', { className: 'mono-label', style: { color: 'var(--conf)' } }, 'SCOPE COMPLETENESS CHECK'),
-            el('div', { style: { fontSize: '13px', fontWeight: '700' } }, 'All core fields are marked confirmed'),
-            el('div', { className: 'muted-copy' }, 'Obtain explicit written client approval before starting work.')),
+            el('div', { style: { fontSize: '13.5px', fontWeight: '800', color: 'var(--ink)' } }, 'All core fields are marked confirmed'),
+            el('div', { style: { fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '2px' } }, 'Obtain explicit written client approval before starting work.')),
           el('span', { className: 'stamp stamp-conf' }, '✓ COMPLETE'));
       }
       renderBackendSignoffBar();
@@ -1986,7 +1970,7 @@
       if (!hasBackendAlerts && state.conflicts?.length) {
         conflictsBox.classList.remove('is-hidden');
         conflictsBox.replaceChildren(
-          el('div', { className: 'card-sub', style: { borderColor: 'var(--miss)', background: 'var(--miss-bg)' } },
+          el('div', { className: 'card-sub', style: { borderColor: 'var(--miss)', background: 'color-mix(in srgb, var(--miss-bg) 52%, var(--panel))' } },
             el('div', { className: 'mono-label', style: { color: 'var(--miss)', marginBottom: '4px' } }, '✕ CONFLICT WITH CONFIRMED FACT'),
             ...state.conflicts.map(c => el('div', { style: { fontSize: '12px', marginBottom: '2px' } }, `• ${c}`)),
             el('div', { className: 'muted-copy', style: { fontSize: '11px', marginTop: '4px' } }, 'Existing confirmed values were preserved. Update Project Brief manually if the client changed their mind.')));
@@ -1999,7 +1983,7 @@
       if (!hasBackendAlerts && state.scopeAlerts?.length) {
         saBox.classList.remove('is-hidden');
         saBox.replaceChildren(
-          el('div', { className: 'card-sub', style: { borderColor: 'var(--unc)', background: 'var(--unc-bg)' } },
+          el('div', { className: 'card-sub', style: { borderColor: 'var(--unc)', background: 'color-mix(in srgb, var(--unc-bg) 52%, var(--panel))' } },
             el('div', { className: 'mono-label', style: { color: 'var(--unc)', marginBottom: '4px' } }, '! SCOPE EXPANSION ALERT'),
             ...state.scopeAlerts.map(a => el('div', { style: { fontSize: '12px', marginBottom: '2px' } }, `• ${a}`)),
             el('div', { className: 'muted-copy', style: { fontSize: '11px', marginTop: '4px' } }, 'New deliverables detected relative to the original request — reassess timeline & budget.')));
@@ -2672,11 +2656,34 @@
     });
     document.getElementById('to-desk-5-btn').addEventListener('click', () => selectDesk(4));
 
-    document.querySelectorAll('.fmt-btn').forEach(btn => btn.addEventListener('click', () => { state.fmt = btn.dataset.fmt; renderDispatchSection(); scheduleSave(); }));
-    document.getElementById('copy-questions-btn').addEventListener('click', async () => {
+    const getPlainQuestionsText = () => {
       const qPre = document.getElementById('questions-pre');
-      const txt = qPre?.dataset?.brRawCopy || buildQuestionsText(getActiveProject());
-      copyText(txt, `COPIED ${state.fmt.toUpperCase()} QUESTIONS`);
+      const raw = qPre?.dataset?.brRawCopy || buildQuestionsText(getActiveProject());
+      return window.BriefReadyMD ? window.BriefReadyMD.strip(raw) : raw;
+    };
+    const shareAsPlainText = async () => {
+      const txt = getPlainQuestionsText();
+      if (!txt.trim()) { toast('NO MESSAGE TO SHARE YET'); return; }
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${PRODUCT_NAME} — ${getActiveProject().name}`, text: txt });
+          markDeskCleared(4);
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      copyText(txt, 'PLAIN TEXT COPIED — READY TO PASTE ANYWHERE');
+      markDeskCleared(4);
+    };
+    document.querySelectorAll('.fmt-btn').forEach(btn => btn.addEventListener('click', () => { state.fmt = btn.dataset.fmt; renderDispatchSection(); scheduleSave(); }));
+    document.getElementById('desk5-copy-text-top-btn')?.addEventListener('click', () => {
+      copyText(getPlainQuestionsText(), 'COPIED PLAIN-TEXT MESSAGE');
+      markDeskCleared(4);
+    });
+    document.getElementById('desk5-share-text-btn')?.addEventListener('click', shareAsPlainText);
+    document.getElementById('copy-questions-btn')?.addEventListener('click', () => {
+      copyText(getPlainQuestionsText(), 'COPIED PLAIN-TEXT MESSAGE');
       markDeskCleared(4);
     });
     document.getElementById('copy-md-btn').addEventListener('click', async () => {
@@ -3093,6 +3100,9 @@
       window.addEventListener('pointerup', () => { isDragging = false; });
       window.addEventListener('pointercancel', () => { isDragging = false; });
       window.addEventListener('pointermove', e => {
+        if (e.target !== canvas && tooltip && tooltip.style.display === 'block') {
+          tooltip.style.display = 'none';
+        }
         if (!isDragging) return;
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
@@ -3152,10 +3162,75 @@
       const envDark = buildRoomEnv(true);
       const envLight = buildRoomEnv(false);
 
+      // Procedural Day/Night Horizon Sky Dome (visible through glass curtain walls!)
+      const skyUniforms = {
+        uTop: { value: new THREE.Color(0x060B18) },
+        uMid: { value: new THREE.Color(0x101C34) },
+        uHor: { value: new THREE.Color(0x281D2B) }
+      };
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(62, 24, 16),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: skyUniforms,
+          vertexShader: 'varying vec3 vW; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+          fragmentShader: `
+            uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; varying vec3 vW;
+            void main() {
+              float h = clamp(normalize(vW).y, 0.0, 1.0);
+              vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.24, h));
+              c = mix(c, uTop, smoothstep(0.2, 0.85, h));
+              gl_FragColor = vec4(c, 1.0);
+            }
+          `
+        })
+      );
+      scene.add(skyDome);
+
+      // Soft Contact AO Shadow Texture (anchors every desk, chair, sofa & plant onto floor at zero light cost!)
+      function makeContactAOTex() {
+        const S = 128;
+        const c = document.createElement('canvas'); c.width = S; c.height = S;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.06, S / 2, S / 2, S * 0.49);
+        g.addColorStop(0, 'rgba(0,0,0,0.48)');
+        g.addColorStop(0.55, 'rgba(0,0,0,0.18)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+        return new THREE.CanvasTexture(c);
+      }
+      const contactAOTex = makeContactAOTex();
+      const matAO = new THREE.MeshBasicMaterial({ map: contactAOTex, transparent: true, opacity: 0.72, depthWrite: false });
+      const addContactAO = (parent, x, z, w, d) => {
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), matAO);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.set(x, 0.004, z);
+        parent.add(plane);
+      };
+
+      // Framed Minimalist Architectural Art Prints for Back Wall
+      function makeArtPrintTex(variant) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#F5F2EB'; ctx.fillRect(0, 0, 256, 320);
+        if (variant === 0) {
+          ctx.fillStyle = '#0F172A'; ctx.fillRect(28, 36, 200, 120);
+          ctx.fillStyle = '#FF5533'; ctx.beginPath(); ctx.arc(128, 170, 56, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#10B981'; ctx.fillRect(28, 252, 126, 24);
+        } else {
+          ctx.fillStyle = '#0284C7'; ctx.beginPath(); ctx.arc(165, 110, 62, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0F172A'; ctx.fillRect(32, 168, 192, 18);
+          ctx.fillStyle = '#F59E0B'; ctx.fillRect(32, 206, 134, 68);
+          ctx.fillStyle = '#FF5533'; ctx.fillRect(182, 206, 42, 68);
+        }
+        return setColorTex(new THREE.CanvasTexture(c));
+      }
+
       // Lighting rig (balanced Hemisphere + high-res soft-shadow Key Sun + cool Fill)
-      const hemi = new THREE.HemisphereLight(0xF8FAFC, 0x334155, 0.55);
+      const hemi = new THREE.HemisphereLight(0x64748B, 0x1E1B18, 0.44);
       scene.add(hemi);
-      const sun = new THREE.DirectionalLight(0xFFF3DE, 1.15);
+      const sun = new THREE.DirectionalLight(0xDCE8FF, 0.62);
       sun.position.set(11, 18, 10);
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
@@ -3510,18 +3585,49 @@
       sign.position.set(0, 3.65, -7.24);
       scene.add(sign);
 
-      // Floor-to-ceiling Acoustic Glass Perimeter Walls + Mullions + Top/Bottom Aluminum Rails
+      // Back-wall Cove Grazing Accent LED Strip tucked cleanly under crown trim
+      const coveGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 0.86, 0.68) });
+      const coveStrip = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.05, 0.06), coveGlowMat);
+      coveStrip.position.set(0, 5.26, -7.33);
+      scene.add(coveStrip);
+
+      // Two Framed Minimalist Art Prints flanking the brand sign on the acoustic slat wall
+      [[-7.8, 0], [7.8, 1]].forEach(([ax, variant]) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.78, 2.22, 0.08), matTrim);
+        frame.position.set(ax, 3.05, -7.33);
+        frame.castShadow = true;
+        scene.add(frame);
+        const canvasArt = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.6, 2.02),
+          new THREE.MeshStandardMaterial({ map: makeArtPrintTex(variant), roughness: 0.72, metalness: 0.02 })
+        );
+        canvasArt.position.set(ax, 3.05, -7.285);
+        scene.add(canvasArt);
+      });
+
+      // Floor-to-ceiling Acoustic Glass Perimeter Walls + Columns + Transoms + Privacy Safety Band
       const sideGlassL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 4.6, 15.2), matGlass);
       sideGlassL.position.set(-12.1, 2.3, 0);
       scene.add(sideGlassL);
       const sideGlassR = sideGlassL.clone();
       sideGlassR.position.x = 12.1;
       scene.add(sideGlassR);
+      const matFrostedBand = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.22, roughness: 0.65, depthWrite: false });
       [-12.1, 12.1].forEach(gx => {
         const botRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 15.2), matTrim);
         botRail.position.set(gx, 0.07, 0); scene.add(botRail);
         const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 15.2), matTrim);
         topRail.position.set(gx, 4.65, 0); scene.add(topRail);
+        const transom = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.07, 15.2), matTrim);
+        transom.position.set(gx, 3.35, 0); scene.add(transom);
+        const safetyBand = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.14, 15.1), matFrostedBand);
+        safetyBand.position.set(gx, 1.25, 0); scene.add(safetyBand);
+      });
+      // Structural Corner Columns
+      [[-12.1, -7.45], [12.1, -7.45], [-12.1, 7.45], [12.1, 7.45]].forEach(([cx, cz]) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, 5.45, 0.46), matTrim);
+        col.position.set(cx, 2.725, cz); col.castShadow = true; col.receiveShadow = true;
+        scene.add(col);
       });
       for (let z = -7.4; z <= 7.4; z += 3.7) {
         const mL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.7, 0.14), matTrim);
@@ -3529,6 +3635,18 @@
         scene.add(mL);
         const mR = mL.clone(); mR.position.x = 12.1; scene.add(mR);
       }
+      // Subtle Inlaid Architectural Floor Zone Mats unifying Front & Back Desk Islands
+      const matZone = new THREE.MeshStandardMaterial({ color: 0x1A2232, roughness: 0.96, metalness: 0.02 });
+      [-2.4, 2.9].forEach(zz => {
+        const zone = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.014, 3.85), matZone);
+        zone.position.set(0, 0.007, zz);
+        zone.receiveShadow = true;
+        scene.add(zone);
+      });
+      // Contact AO under server rack & lounge furniture
+      addContactAO(scene, -10.5, -6.15, 2.3, 1.75);
+      addContactAO(scene, 9.4, 6.0, 3.2, 1.6);
+      addContactAO(scene, 9.4, 4.88, 2.1, 1.3);
 
       // Subtle architectural interior glass divider partitions between front & back rows (clear of desk footprints!)
       [-3.1, 3.1].forEach(px => {
@@ -3862,6 +3980,41 @@
           hp.position.set(0, 1.32, 0.62);
           g.add(hp);
         }
+        // Soft Ground Contact AO under every desk & chair + vertical under-desk cable spine
+        addContactAO(g, 0, 0, 3.3, 1.9);
+        addContactAO(g, 0, 0.72, 1.15, 1.15);
+        const cableSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8), matBezel);
+        cableSpine.position.set(-0.32, 0.36, -0.44);
+        g.add(cableSpine);
+        const grommet = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.016, 12), matTrim);
+        grommet.position.set(-0.32, 0.012, -0.44);
+        g.add(grommet);
+
+        // Unique subtle personal prop per desk so no two stations look identical!
+        if (idx === 0) {
+          const mp = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.09, 10), matPotCeramic);
+          mp.position.set(0.76, 0.945, 0.3); g.add(mp);
+          const ml = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075, 0), matPlantLight);
+          ml.position.set(0.76, 1.03, 0.3); g.add(ml);
+        } else if (idx === 1) {
+          const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.34), new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.7 }));
+          f1.position.set(0.76, 0.915, 0.28); f1.rotation.y = -0.14; g.add(f1);
+          const f2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.34), new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.75 }));
+          f2.position.set(0.75, 0.94, 0.28); f2.rotation.y = 0.08; g.add(f2);
+        } else if (idx === 2) {
+          const tStand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.14), matSteel);
+          tStand.position.set(0.78, 0.91, 0.24); g.add(tStand);
+          const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.015), matBezel);
+          tablet.position.set(0.78, 1.04, 0.21); tablet.rotation.set(-0.35, -0.35, 0); g.add(tablet);
+        } else if (idx === 3) {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.65 }));
+          tube.rotation.z = Math.PI / 2; tube.rotation.y = 0.22;
+          tube.position.set(0.74, 0.935, 0.28); g.add(tube);
+        } else if (idx === 4) {
+          const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.24, 12), new THREE.MeshStandardMaterial({ color: 0x10B981, roughness: 0.28, metalness: 0.45 }));
+          bottle.position.set(0.84, 1.02, 0.26); bottle.castShadow = true; g.add(bottle);
+        }
+
         // Signature prop on Live Call desk: broadcast boom mic + glowing cyan ON-AIR tally
         if (idx === 5) {
           const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.05, 12), matSteel);
@@ -3900,6 +4053,7 @@
       // Architectural Ceramic Potted Plants with Soil, Trunk & Layered Botanical Foliage
       const matTrunk = new THREE.MeshStandardMaterial({ color: 0x5B422E, roughness: 0.9 });
       [[-10.4, 5.8], [10.4, -5.8], [10.4, 5.8], [-3.2, -6.2], [3.2, -6.2]].forEach(([px, pz], pi) => {
+        addContactAO(scene, px, pz, 1.25, 1.25);
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.27, 0.62, 16), matPotCeramic);
         pot.position.set(px, 0.31, pz); pot.castShadow = true; pot.receiveShadow = true;
         scene.add(pot);
@@ -4004,23 +4158,30 @@
           uniforms: {
             tScene: { value: null },
             tBloom: { value: null },
-            bloomStrength: { value: 0.45 },
-            exposure: { value: 1.05 }
+            bloomStrength: { value: 0.48 },
+            exposure: { value: 1.08 },
+            vignette: { value: 0.24 }
           },
           vertexShader: fsVert,
           fragmentShader: `
             uniform sampler2D tScene; uniform sampler2D tBloom;
-            uniform float bloomStrength; uniform float exposure; varying vec2 vUv;
+            uniform float bloomStrength; uniform float exposure; uniform float vignette; varying vec2 vUv;
             vec3 aces(vec3 x) {
               const float a = 2.51; const float b = 0.03;
               const float c = 2.43; const float d = 0.59; const float e = 0.14;
               return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
             }
+            vec3 toSRGB(vec3 c) {
+              vec3 lo = c * 12.92;
+              vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+              return mix(lo, hi, step(vec3(0.0031308), c));
+            }
             void main() {
               vec3 col = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * bloomStrength;
               col = aces(col * exposure);
-              col = pow(col, vec3(1.0 / 2.2));
-              gl_FragColor = vec4(col, 1.0);
+              float v = smoothstep(0.42, 1.25, length((vUv - 0.5) * vec2(1.15, 1.05)));
+              col *= (1.0 - v * vignette);
+              gl_FragColor = vec4(toSRGB(clamp(col, 0.0, 1.0)), 1.0);
             }
           `
         });
@@ -4082,15 +4243,23 @@
           const isDone = state.cleared[idx];
           const isSel = appData.activeDesk === idx;
           ctx.clearRect(0, 0, c.width, c.height);
-          ctx.fillStyle = locked ? '#0B1120' : (isSel ? '#FF5533' : '#162032');
+          ctx.fillStyle = currentIsDark
+            ? (locked ? '#0B1120' : (isSel ? '#FF5533' : '#162032'))
+            : (locked ? '#E2E8F0' : (isSel ? '#C82E12' : '#FFFFFF'));
           ctx.fillRect(4, 4, c.width - 8, c.height - 8);
           ctx.lineWidth = 4;
-          ctx.strokeStyle = locked ? '#334155' : (isDone ? '#22C55E' : isSel ? '#FFFFFF' : '#64748B');
+          ctx.strokeStyle = locked
+            ? (currentIsDark ? '#334155' : '#94A3B8')
+            : (isDone ? (currentIsDark ? '#22C55E' : '#059669') : isSel ? '#FFFFFF' : (currentIsDark ? '#64748B' : '#0F172A'));
           ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
-          ctx.fillStyle = locked ? '#64748B' : '#FFFFFF';
+          ctx.fillStyle = currentIsDark
+            ? (locked ? '#64748B' : '#FFFFFF')
+            : (locked ? '#64748B' : (isSel ? '#FFFFFF' : '#0F172A'));
           ctx.font = 'bold 28px system-ui, sans-serif';
           ctx.fillText(stations[idx].code, 22, 56);
-          ctx.fillStyle = locked ? '#64748B' : (isDone ? '#4ADE80' : '#FBBF24');
+          ctx.fillStyle = locked
+            ? '#64748B'
+            : (isDone ? (currentIsDark ? '#4ADE80' : '#047857') : (isSel ? '#FEF3C7' : (currentIsDark ? '#FBBF24' : '#B45309')));
           ctx.font = 'bold 22px ui-monospace, monospace';
           ctx.fillText(locked ? 'ANALYZE INTAKE FIRST' : (isDone ? 'DONE ✓' : (idx === nextIdx ? stations[idx].sub : 'Click to open')), 22, 104);
           tex.needsUpdate = true;
@@ -4100,42 +4269,66 @@
       function applyTheme(isDark) {
         currentIsDark = isDark;
         scene.background = new THREE.Color(isDark ? 0x070B14 : 0xE6E2D8);
-        scene.fog = new THREE.Fog(isDark ? 0x070B14 : 0xE6E2D8, 22, 48);
+        scene.fog = new THREE.Fog(isDark ? 0x080D18 : 0xECE8DE, 24, 52);
         if (isDark ? envDark : envLight) scene.environment = isDark ? envDark : envLight;
 
-        // Swap PBR floor & acoustic slat wall textures cleanly between Dark & Light office moods
+        // Panoramic Sky Dome colors
+        skyUniforms.uTop.value.setHex(isDark ? 0x050914 : 0x92C3EA);
+        skyUniforms.uMid.value.setHex(isDark ? 0x111E38 : 0xCBE4F6);
+        skyUniforms.uHor.value.setHex(isDark ? 0x261C29 : 0xF5EFE2);
+
+        // Swap PBR floor & acoustic slat wall textures cleanly between Dark & Light moods
         const fp = isDark ? floorDarkPBR : floorLightPBR;
         matFloor.map = fp.map; matFloor.roughnessMap = fp.roughnessMap; matFloor.bumpMap = fp.bumpMap;
-        matFloor.roughness = isDark ? 0.56 : 0.88;
+        matFloor.roughness = isDark ? 0.52 : 0.88;
+        matFloor.envMapIntensity = isDark ? 1.0 : 0.65;
         matFloor.needsUpdate = true;
 
         const wp = isDark ? wallDarkPBR : wallLightPBR;
         matWall.map = wp.map; matWall.bumpMap = wp.bumpMap;
         matWall.needsUpdate = true;
 
+        // Adapt architectural aluminum trim, ceramic planters, zone rugs, glass & contact AO to Day / Night!
+        matTrim.color.setHex(isDark ? 0x262E3C : 0x8A929E);
+        matTrim.roughness = isDark ? 0.3 : 0.36;
+        matPotCeramic.color.setHex(isDark ? 0x28303E : 0xECE8DF);
+        matZone.color.setHex(isDark ? 0x182132 : 0xCFCAC0);
+        matGlass.color.setHex(isDark ? 0xA8D4F8 : 0xDCF0FF);
+        matGlass.opacity = isDark ? 0.15 : 0.11;
+        matAO.opacity = isDark ? 0.78 : 0.45;
+        matFrostedBand.opacity = isDark ? 0.16 : 0.28;
+
         towerMat.map = isDark ? skyDarkTex : skyLightTex;
         towerMat.emissiveMap = towerMat.map;
-        towerMat.emissiveIntensity = isDark ? 0.35 : 0.08;
+        towerMat.emissiveIntensity = isDark ? 0.38 : 0.06;
         towerMat.needsUpdate = true;
 
-        hemi.intensity = isDark ? 0.42 : 0.78;
-        sun.intensity = isDark ? 0.55 : 1.05;
-        rimFill.intensity = isDark ? 0.45 : 0.25;
-        deskLamps.forEach(l => { l.intensity = isDark ? 1.85 : 0.25; });
+        // Classic warm-vs-cool lighting (Dark: cool moon key + warm amber lamps | Light: golden sun + airy sky bounce)
+        hemi.color.setHex(isDark ? 0x64748B : 0xEBF5FF);
+        hemi.groundColor.setHex(isDark ? 0x1E1B18 : 0xC7BFA9);
+        hemi.intensity = isDark ? 0.42 : 0.92;
+        sun.color.setHex(isDark ? 0xD8E6FF : 0xFFF3DC);
+        sun.intensity = isDark ? 0.6 : 1.32;
+        rimFill.color.setHex(isDark ? 0x93C5FD : 0xFFE8C8);
+        rimFill.intensity = isDark ? 0.46 : 0.24;
+        deskLamps.forEach(l => { l.intensity = isDark ? 2.15 : 0.22; });
         deskLampBulbs.forEach(b => b.visible = true);
-        screenMats.forEach(m => { m.emissiveIntensity = isDark ? 0.48 : 0.14; });
-        ceilingLightMats.forEach(m => m.color.setRGB(isDark ? 1.25 : 0.92, isDark ? 1.38 : 0.92, isDark ? 1.65 : 0.88));
-        cableMat.color.setRGB(isDark ? 1.8 : 0.98, isDark ? 0.46 : 0.32, isDark ? 0.24 : 0.18);
-        signGlowMat.color.setRGB(isDark ? 1.55 : 0.85, isDark ? 0.42 : 0.26, isDark ? 0.24 : 0.18);
-        moteMat.opacity = isDark ? 0.45 : 0.16;
-        grid.material.opacity = isDark ? 0.16 : 0.08;
+        screenMats.forEach(m => { m.emissiveIntensity = isDark ? 0.5 : 0.14; });
+        ceilingLightMats.forEach(m => m.color.setRGB(isDark ? 1.22 : 0.92, isDark ? 1.36 : 0.92, isDark ? 1.68 : 0.88));
+        coveGlowMat.color.setRGB(isDark ? 1.15 : 0.78, isDark ? 0.86 : 0.72, isDark ? 0.62 : 0.65);
+        cableMat.color.setRGB(isDark ? 1.85 : 0.95, isDark ? 0.46 : 0.3, isDark ? 0.24 : 0.16);
+        signGlowMat.color.setRGB(isDark ? 1.55 : 0.82, isDark ? 0.42 : 0.25, isDark ? 0.24 : 0.16);
+        moteMat.opacity = isDark ? 0.42 : 0.12;
+        grid.material.opacity = isDark ? 0.14 : 0.06;
 
-        renderer.toneMappingExposure = isDark ? 1.05 : 0.96;
+        renderer.toneMappingExposure = isDark ? 1.08 : 0.98;
         if (bloomEnabled) {
-          extractMat.uniforms.threshold.value = isDark ? 0.86 : 1.15;
-          compositeMat.uniforms.bloomStrength.value = isDark ? 0.48 : 0.12;
-          compositeMat.uniforms.exposure.value = isDark ? 1.06 : 0.96;
+          extractMat.uniforms.threshold.value = isDark ? 0.92 : 1.48;
+          compositeMat.uniforms.bloomStrength.value = isDark ? 0.5 : 0.08;
+          compositeMat.uniforms.exposure.value = isDark ? 1.08 : 0.98;
+          compositeMat.uniforms.vignette.value = isDark ? 0.24 : 0.06;
         }
+        updateVisuals();
       }
       applyTheme(document.documentElement.classList.contains('dark'));
 
@@ -4146,7 +4339,15 @@
 
       const tooltip = document.getElementById('desk-tooltip');
       canvas.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+      canvas.addEventListener('pointerleave', () => {
+        hoveredIdx = -1;
+        if (tooltip) tooltip.style.display = 'none';
+      });
       canvas.addEventListener('pointermove', e => {
+        if (e.target !== canvas) {
+          if (tooltip) tooltip.style.display = 'none';
+          return;
+        }
         const now = performance.now();
         if (now - lastRayAt < 32) return;
         lastRayAt = now;

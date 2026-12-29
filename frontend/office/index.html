@@ -488,21 +488,20 @@
           <div class="card stack desk5-card">
             <div class="row-between desk5-toolbar">
               <div class="sub-title mb-0">Interactive MCQ Q&amp;A &amp; Export</div>
-              <div class="btn-group" role="group" aria-label="Message format">
-                <button type="button" class="btn btn-sm fmt-btn" data-fmt="email" aria-pressed="true">Email</button>
-                <button type="button" class="btn btn-sm fmt-btn" data-fmt="whatsapp" aria-pressed="false">WhatsApp</button>
-                <button type="button" class="btn btn-sm fmt-btn" data-fmt="slack" aria-pressed="false">Slack</button>
+              <div class="btn-group no-print" role="group" aria-label="Copy or share message as plain text">
+                <button id="desk5-copy-text-top-btn" type="button" class="btn btn-sm btn-emerald btn-pill-sm" data-tip="Copy clean plain-text message for Email, WhatsApp, or Slack">📋 Copy Text</button>
+                <button id="desk5-share-text-btn" type="button" class="btn btn-sm btn-sky btn-pill-sm" data-tip="Share plain-text message via system share sheet or clipboard">↗ Share Text</button>
               </div>
             </div>
             <div id="interactive-mcq-panel" class="stack"></div>
             <div id="mcq-toggle-row" class="br-mcq-bar"></div>
             <details id="questions-preview-details" class="br-collapsible-preview">
-              <summary class="mono-label">View Copyable Message Text (Email / WhatsApp / Slack)</summary>
+              <summary class="mono-label">Copyable Plain-Text Message (Works Anywhere)</summary>
               <pre id="questions-pre" class="questions-box"></pre>
             </details>
             <div id="backend-questions-list" class="stack is-hidden"></div>
             <div class="desk5-actions no-print" role="toolbar" aria-label="Export and share tools">
-              <button id="copy-questions-btn" type="button" class="btn btn-emerald btn-sm btn-pill-sm" data-tip="Copy client questions (Email/WhatsApp/Slack tone)">📋 Qs</button>
+              <button id="copy-questions-btn" type="button" class="btn btn-emerald btn-sm btn-pill-sm" data-tip="Copy plain-text client message (works anywhere)">📋 Copy Text</button>
               <button id="copy-md-btn" type="button" class="btn btn-sky btn-sm btn-pill-sm" data-tip="Copy full brief Markdown">📝 Brief</button>
               <button id="copy-client-pack-btn" type="button" class="btn btn-violet btn-sm btn-pill-sm" data-tip="Copy full client pack (brief + open Qs)">📦 Pack</button>
               <button id="download-md-btn" type="button" class="btn btn-ico btn-sky" aria-label="Download Markdown" title="Download .md" data-tip="Download .md file">⬇</button>
