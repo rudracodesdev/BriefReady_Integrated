@@ -3041,6 +3041,9 @@
       reducedQuery.addEventListener('change', e => { isReduced = e.matches; });
 
       const hasSRGBColorSpace = 'SRGBColorSpace' in THREE && 'outputColorSpace' in renderer;
+      if (THREE.ColorManagement && 'legacyMode' in THREE.ColorManagement) {
+        THREE.ColorManagement.legacyMode = false;
+      }
       const setColorTex = (tex) => {
         if (hasSRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
         else if ('sRGBEncoding' in THREE) tex.encoding = THREE.sRGBEncoding;
@@ -3135,7 +3138,7 @@
           pmrem.compileEquirectangularShader?.();
           const envScene = new THREE.Scene();
           const roomMat = new THREE.MeshBasicMaterial({
-            color: isDark ? 0x1D273A : 0xD4DAE0,
+            color: isDark ? 0x1A2438 : 0x525A66,
             side: THREE.BackSide
           });
           envScene.add(new THREE.Mesh(new THREE.BoxGeometry(30, 14, 30), roomMat));
@@ -3146,13 +3149,13 @@
             envScene.add(m);
           };
           // Overhead architectural linear softboxes
-          [-7, 0, 7].forEach(x => addPanel(4.5, 1.4, isDark ? 0x9BC0EC : 0xF4F7FA, x, 6.8, 0, Math.PI / 2, 0));
+          [-7, 0, 7].forEach(x => addPanel(4.5, 1.4, isDark ? 0x9BC0EC : 0xD0DAE5, x, 6.8, 0, Math.PI / 2, 0));
           // Warm key side bounce & cool sky window bounce
-          addPanel(12, 6, isDark ? 0xFFB570 : 0xFFF1D6, 14.6, 2.2, 2, 0, -Math.PI / 2);
-          addPanel(12, 6, isDark ? 0x4A78AE : 0xBEDDF9, -14.6, 2.2, -2, 0, Math.PI / 2);
+          addPanel(12, 6, isDark ? 0xFFAE68 : 0xE8D2B4, 14.6, 2.2, 2, 0, -Math.PI / 2);
+          addPanel(12, 6, isDark ? 0x4878B4 : 0x90B4DA, -14.6, 2.2, -2, 0, Math.PI / 2);
           // Soft back fill / floor bounce
-          addPanel(16, 4, isDark ? 0x3D4960 : 0xE6E0D4, 0, 2.5, -14.6, 0, 0);
-          addPanel(24, 24, isDark ? 0x181D26 : 0xB8B4AC, 0, -6.9, 0, -Math.PI / 2, 0);
+          addPanel(16, 4, isDark ? 0x3A475E : 0x7A7872, 0, 2.5, -14.6, 0, 0);
+          addPanel(24, 24, isDark ? 0x141A24 : 0x3E3C38, 0, -6.9, 0, -Math.PI / 2, 0);
           const tex = pmrem.fromScene(envScene, 0.045).texture;
           pmrem.dispose();
           return tex;
@@ -3261,12 +3264,12 @@
         const ctx = cCol.getContext('2d');
         const bctx = cBump.getContext('2d');
         const rng = makeSeededRng(isDark ? 42 : 84);
-        // Dark: warm oiled American walnut | Light: bright Scandinavian white oak
+        // Dark: warm oiled American walnut | Light: rich natural honey-oak
         const grad = ctx.createLinearGradient(0, 0, S, 0);
         if (isDark) {
-          grad.addColorStop(0, '#7F593A'); grad.addColorStop(0.5, '#966C49'); grad.addColorStop(1, '#795436');
+          grad.addColorStop(0, '#845C3B'); grad.addColorStop(0.5, '#9F714A'); grad.addColorStop(1, '#7D5738');
         } else {
-          grad.addColorStop(0, '#CFB38A'); grad.addColorStop(0.5, '#DFC6A1'); grad.addColorStop(1, '#C9AC83');
+          grad.addColorStop(0, '#AE8558'); grad.addColorStop(0.5, '#C59A6C'); grad.addColorStop(1, '#A67C50');
         }
         ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S);
         bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, S, S);
@@ -3317,8 +3320,8 @@
         const rctx = cRough.getContext('2d');
         const rng = makeSeededRng(isDark ? 99 : 177);
         // Dark: honed slate-concrete tiles (true matte-satin roughness 0.66–0.78)
-        // Light: mid-light dove-grey woven acoustic carpet tiles (true matte 0.88–0.96)
-        ctx.fillStyle = isDark ? '#1D2535' : '#C4C1B8';
+        // Light: warm medium dove-grey/taupe woven acoustic carpet tiles (true matte 0.88–0.96)
+        ctx.fillStyle = isDark ? '#303B50' : '#A8A49B';
         ctx.fillRect(0, 0, S, S);
         rctx.fillStyle = isDark ? '#B4B4B4' : '#E6E6E6';
         rctx.fillRect(0, 0, S, S);
@@ -3326,8 +3329,8 @@
         for (let ty = 0; ty < 2; ty++) {
           for (let tx = 0; tx < 2; tx++) {
             const shade = ((tx + ty) % 2 === 0)
-              ? (isDark ? 'rgba(255,255,255,0.032)' : 'rgba(255,255,255,0.06)')
-              : (isDark ? 'rgba(0,0,0,0.06)' : 'rgba(60,58,52,0.055)');
+              ? (isDark ? 'rgba(255,255,255,0.032)' : 'rgba(255,253,248,0.045)')
+              : (isDark ? 'rgba(0,0,0,0.06)' : 'rgba(48,46,42,0.09)');
             ctx.fillStyle = shade;
             ctx.fillRect(tx * ts, ty * ts, ts, ts);
             for (let k = 0; k < 280; k++) {
@@ -3342,7 +3345,7 @@
                 rctx.fillRect(px, py, 6, 6);
               } else {
                 const horiz = (tx + ty) % 2 === 0;
-                ctx.fillStyle = v > 0.5 ? 'rgba(255,253,248,0.08)' : 'rgba(84,82,76,0.065)';
+                ctx.fillStyle = v > 0.5 ? 'rgba(255,250,242,0.075)' : 'rgba(58,56,52,0.085)';
                 ctx.fillRect(px, py, horiz ? 12 : 2, horiz ? 2 : 12);
                 const rg = 222 + Math.floor(v * 26);
                 rctx.fillStyle = `rgba(${rg},${rg},${rg},0.24)`;
@@ -3352,7 +3355,7 @@
           }
         }
         // Subtle architectural grout / carpet-tile seam lines
-        ctx.strokeStyle = isDark ? 'rgba(8,12,22,0.68)' : 'rgba(116,112,102,0.34)';
+        ctx.strokeStyle = isDark ? 'rgba(8,12,22,0.68)' : 'rgba(72,68,62,0.42)';
         ctx.lineWidth = 3;
         ctx.strokeRect(0, 0, S, S);
         ctx.beginPath(); ctx.moveTo(ts, 0); ctx.lineTo(ts, S); ctx.moveTo(0, ts); ctx.lineTo(S, ts); ctx.stroke();
@@ -3413,21 +3416,21 @@
         const ctx = cCol.getContext('2d');
         const bctx = cBump.getContext('2d');
         const rng = makeSeededRng(isDark ? 55 : 66);
-        // Dark: smoked walnut/charcoal acoustic slats | Light: warm Nordic oak timber slats over felt
-        ctx.fillStyle = isDark ? '#0E1420' : '#9B9080';
+        // Dark: smoked walnut/charcoal acoustic slats | Light: golden-oak slats over deep charcoal felt
+        ctx.fillStyle = isDark ? '#111827' : '#3E3D3A';
         ctx.fillRect(0, 0, S, S);
         bctx.fillStyle = '#2A2A2A'; bctx.fillRect(0, 0, S, S);
         for (let x = 0; x < S; x += 16) {
           const jitter = Math.floor((rng() - 0.5) * 14);
           if (isDark) {
-            ctx.fillStyle = `rgb(${38 + jitter}, ${46 + jitter}, ${66 + jitter})`;
+            ctx.fillStyle = `rgb(${46 + jitter}, ${56 + jitter}, ${78 + jitter})`;
           } else {
-            ctx.fillStyle = `rgb(${202 + jitter}, ${178 + jitter}, ${146 + jitter})`;
+            ctx.fillStyle = `rgb(${166 + jitter}, ${134 + jitter}, ${96 + jitter})`;
           }
           ctx.fillRect(x + 2, 0, 11, S);
-          ctx.fillStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,248,236,0.28)';
+          ctx.fillStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,244,224,0.18)';
           ctx.fillRect(x + 2, 0, 2, S);
-          ctx.fillStyle = isDark ? 'rgba(0,0,0,0.28)' : 'rgba(110,86,60,0.16)';
+          ctx.fillStyle = isDark ? 'rgba(0,0,0,0.28)' : 'rgba(68,46,24,0.22)';
           ctx.fillRect(x + 11, 0, 2, S);
           bctx.fillStyle = '#D4D4D4'; bctx.fillRect(x + 2, 0, 11, S);
         }
@@ -3442,11 +3445,11 @@
         c.width = 128; c.height = 256;
         const ctx = c.getContext('2d');
         const rng = makeSeededRng(isDark ? 7 : 13);
-        ctx.fillStyle = isDark ? '#101A2C' : '#B4C7DB';
+        ctx.fillStyle = isDark ? '#101A2C' : '#7C96B0';
         ctx.fillRect(0, 0, 128, 256);
         // Subtle architectural glass floor bands
         for (let y = 0; y < 256; y += 16) {
-          ctx.fillStyle = isDark ? 'rgba(2,6,23,0.45)' : 'rgba(255,255,255,0.22)';
+          ctx.fillStyle = isDark ? 'rgba(2,6,23,0.45)' : 'rgba(232,242,252,0.34)';
           ctx.fillRect(0, y, 128, 2);
         }
         for (let y = 8; y < 248; y += 16) {
@@ -3455,7 +3458,7 @@
             if (isDark) {
               ctx.fillStyle = r > 0.78 ? 'rgba(253,210,130,0.68)' : (r > 0.60 ? 'rgba(147,197,253,0.42)' : 'rgba(24,36,56,0.75)');
             } else {
-              ctx.fillStyle = r > 0.52 ? 'rgba(232,241,250,0.65)' : 'rgba(164,186,208,0.55)';
+              ctx.fillStyle = r > 0.56 ? 'rgba(184,208,230,0.72)' : 'rgba(90,116,142,0.68)';
             }
             ctx.fillRect(x, y, 12, 9);
           }
@@ -3475,11 +3478,11 @@
           ctx.fillStyle = '#FF785A'; ctx.font = 'bold 19px ui-monospace, monospace';
           ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 128);
         } else {
-          ctx.fillStyle = '#F7F5F0'; ctx.fillRect(0, 0, 768, 160);
+          ctx.fillStyle = '#F0ECE4'; ctx.fillRect(0, 0, 768, 160);
           ctx.strokeStyle = '#C82E12'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 760, 152);
           ctx.fillStyle = '#0F172A'; ctx.font = 'bold 54px system-ui, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('BRIEFREADY // OFFICE', 384, 86);
-          ctx.fillStyle = '#B83416'; ctx.font = 'bold 19px ui-monospace, monospace';
+          ctx.fillStyle = '#A82610'; ctx.font = 'bold 19px ui-monospace, monospace';
           ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 128);
         }
         return setColorTex(new THREE.CanvasTexture(c));
@@ -3508,14 +3511,14 @@
       const wallDarkPBR = makeSlatWallPBR(true);
       const wallLightPBR = makeSlatWallPBR(false);
       const metalPBR = makeBrushedMetalPBR();
-      const chairDarkPBR = makeFabricPBR('#252E3E', 'rgba(148,163,184,0.12)');
-      const chairLightPBR = makeFabricPBR('#5A6676', 'rgba(255,255,255,0.12)', 'rgba(15,23,42,0.08)');
-      const deskMatDarkPBR = makeFabricPBR('#1A2230', 'rgba(255,255,255,0.05)');
-      const deskMatLightPBR = makeFabricPBR('#67707D', 'rgba(255,255,255,0.08)', 'rgba(15,23,42,0.06)');
-      const sofaDarkPBR = makeFabricPBR('#33455E', 'rgba(255,255,255,0.09)');
-      const sofaLightPBR = makeFabricPBR('#677C8E', 'rgba(255,255,255,0.12)', 'rgba(30,41,59,0.06)');
-      const rugDarkPBR = makeFabricPBR('#252F40', 'rgba(255,107,74,0.08)');
-      const rugLightPBR = makeFabricPBR('#B8B2A4', 'rgba(255,250,242,0.14)', 'rgba(180,90,62,0.06)');
+      const chairDarkPBR = makeFabricPBR('#3B485E', 'rgba(148,163,184,0.12)');
+      const chairLightPBR = makeFabricPBR('#444F5E', 'rgba(255,255,255,0.08)', 'rgba(15,23,42,0.12)');
+      const deskMatDarkPBR = makeFabricPBR('#252F40', 'rgba(255,255,255,0.05)');
+      const deskMatLightPBR = makeFabricPBR('#3A434F', 'rgba(255,255,255,0.06)', 'rgba(0,0,0,0.12)');
+      const sofaDarkPBR = makeFabricPBR('#3F5370', 'rgba(255,255,255,0.09)');
+      const sofaLightPBR = makeFabricPBR('#4A6376', 'rgba(255,255,255,0.09)', 'rgba(15,23,42,0.1)');
+      const rugDarkPBR = makeFabricPBR('#2F3A4E', 'rgba(255,107,74,0.08)');
+      const rugLightPBR = makeFabricPBR('#999285', 'rgba(255,248,236,0.09)', 'rgba(110,60,42,0.08)');
       const kbTex = makeKeyboardTex();
       const skyDarkTex = makeSkylineTex(true);
       const skyLightTex = makeSkylineTex(false);
@@ -3590,10 +3593,10 @@
         roughness: 0.94,
         metalness: 0.02
       });
-      const matPlant = new THREE.MeshStandardMaterial({ color: 0x296543, roughness: 0.64, metalness: 0.02 });
-      const matPlantLight = new THREE.MeshStandardMaterial({ color: 0x367F54, roughness: 0.60, metalness: 0.02 });
-      const matPotCeramic = new THREE.MeshStandardMaterial({ color: 0x3E4858, roughness: 0.48, metalness: 0.04 });
-      const matSoil = new THREE.MeshStandardMaterial({ color: 0x32261C, roughness: 0.95 });
+      const matPlant = new THREE.MeshStandardMaterial({ color: 0x226840, roughness: 0.64, metalness: 0.02, envMapIntensity: 0.22 });
+      const matPlantLight = new THREE.MeshStandardMaterial({ color: 0x2F8554, roughness: 0.60, metalness: 0.02, envMapIntensity: 0.22 });
+      const matPotCeramic = new THREE.MeshStandardMaterial({ color: 0x4B5668, roughness: 0.52, metalness: 0.04, envMapIntensity: 0.26 });
+      const matSoil = new THREE.MeshStandardMaterial({ color: 0x2A1F16, roughness: 0.96, envMapIntensity: 0.14 });
 
       // ---- Office Architecture (Floor, Acoustic Slat Back Wall, Glass Partitions, Perimeter Trim, Overhead Lights) ----
       const floor = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.32, 15.4), matFloor);
@@ -3760,8 +3763,8 @@
       }
 
       // Lounge Area with Woven Rug, Fabric Sofa, Armrests, Pillows & Oak Coffee Table
-      const sofaMat = new THREE.MeshStandardMaterial({ map: sofaDarkPBR.map, bumpMap: sofaDarkPBR.bumpMap, bumpScale: 0.02, roughness: 0.92 });
-      const rugMat = new THREE.MeshStandardMaterial({ map: rugDarkPBR.map, bumpMap: rugDarkPBR.bumpMap, bumpScale: 0.02, roughness: 0.96 });
+      const sofaMat = new THREE.MeshStandardMaterial({ map: sofaDarkPBR.map, bumpMap: sofaDarkPBR.bumpMap, bumpScale: 0.02, roughness: 0.92, envMapIntensity: 0.22 });
+      const rugMat = new THREE.MeshStandardMaterial({ map: rugDarkPBR.map, bumpMap: rugDarkPBR.bumpMap, bumpScale: 0.02, roughness: 0.96, envMapIntensity: 0.18 });
       const loungeRug = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.025, 2.8), rugMat);
       loungeRug.position.set(9.4, 0.012, 5.4);
       loungeRug.receiveShadow = true;
@@ -4094,7 +4097,7 @@
         sbSprite.position.set(0, 3.05, 0);
         sbSprite.scale.set(2.8, 0.78, 1);
         g.add(sbSprite);
-        signboards.push({ canvas: sbCanvas, tex: sbTex, idx });
+        signboards.push({ canvas: sbCanvas, tex: sbTex, sprite: sbSprite, idx });
 
         const hitBox = new THREE.Mesh(new THREE.BoxGeometry(2.9, 2.6, 2.0), new THREE.MeshBasicMaterial({ visible: false }));
         hitBox.position.set(0, 1.3, 0);
@@ -4304,22 +4307,22 @@
           const isSel = appData.activeDesk === idx;
           ctx.clearRect(0, 0, c.width, c.height);
           ctx.fillStyle = currentIsDark
-            ? (locked ? '#0B1120' : (isSel ? '#FF5533' : '#162032'))
-            : (locked ? '#E2E8F0' : (isSel ? '#C82E12' : '#FFFFFF'));
+            ? (locked ? '#0B1120' : (isSel ? '#1E293B' : '#162032'))
+            : (locked ? '#E2E8F0' : (isSel ? '#0F172A' : '#FFFFFF'));
           ctx.fillRect(4, 4, c.width - 8, c.height - 8);
-          ctx.lineWidth = 4;
+          ctx.lineWidth = isSel ? 6 : 4;
           ctx.strokeStyle = locked
             ? (currentIsDark ? '#334155' : '#94A3B8')
-            : (isDone ? (currentIsDark ? '#22C55E' : '#059669') : isSel ? '#FFFFFF' : (currentIsDark ? '#64748B' : '#0F172A'));
+            : (isDone ? (currentIsDark ? '#22C55E' : '#059669') : isSel ? (currentIsDark ? '#FF6B4A' : '#C82E12') : (currentIsDark ? '#64748B' : '#334155'));
           ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
           ctx.fillStyle = currentIsDark
             ? (locked ? '#64748B' : '#FFFFFF')
-            : (locked ? '#64748B' : (isSel ? '#FFFFFF' : '#0F172A'));
+            : (locked ? '#475569' : (isSel ? '#FFFFFF' : '#0F172A'));
           ctx.font = 'bold 28px system-ui, sans-serif';
           ctx.fillText(stations[idx].code, 22, 56);
           ctx.fillStyle = locked
             ? '#64748B'
-            : (isDone ? (currentIsDark ? '#4ADE80' : '#047857') : (isSel ? '#FEF3C7' : (currentIsDark ? '#FBBF24' : '#B45309')));
+            : (isDone ? (currentIsDark ? '#4ADE80' : '#047857') : (isSel ? '#FF9074' : (currentIsDark ? '#FBBF24' : '#B45309')));
           ctx.font = 'bold 22px ui-monospace, monospace';
           ctx.fillText(locked ? 'ANALYZE INTAKE FIRST' : (isDone ? 'DONE ✓' : (idx === nextIdx ? stations[idx].sub : 'Click to open')), 22, 104);
           tex.needsUpdate = true;
@@ -4328,108 +4331,124 @@
 
       function applyTheme(isDark) {
         currentIsDark = isDark;
-        scene.background = new THREE.Color(isDark ? 0x0B1220 : 0xE5ECF2);
-        scene.fog = new THREE.Fog(isDark ? 0x111A2E : 0xEBF1F6, isDark ? 21 : 23, 52);
+        scene.background = new THREE.Color(isDark ? 0x090F1D : 0xC7D8E8);
+        scene.fog = new THREE.Fog(isDark ? 0x0F172A : 0xD8E3EE, isDark ? 28 : 32, isDark ? 66 : 76);
         if (isDark ? envDark : envLight) scene.environment = isDark ? envDark : envLight;
 
         // Panoramic Sky Dome colors matched seamlessly to horizon fog
-        skyUniforms.uTop.value.setHex(isDark ? 0x060C18 : 0x7EB4E2);
-        skyUniforms.uMid.value.setHex(isDark ? 0x132240 : 0xC2DFF5);
-        skyUniforms.uHor.value.setHex(isDark ? 0x1F2A44 : 0xEDF2F7);
+        skyUniforms.uTop.value.setHex(isDark ? 0x050B18 : 0x4A8CCB);
+        skyUniforms.uMid.value.setHex(isDark ? 0x10203E : 0x9BC4E6);
+        skyUniforms.uHor.value.setHex(isDark ? 0x1E2E4E : 0xD8E3EE);
 
-        // Swap ALL PBR textures cleanly between Dark (twilight slate + walnut) & Light (daylight carpet + white oak)
+        // Swap ALL PBR textures cleanly between Dark (twilight slate + walnut) & Light (daylight carpet + honey oak)
         const fp = isDark ? floorDarkPBR : floorLightPBR;
         matFloor.map = fp.map; matFloor.roughnessMap = fp.roughnessMap; matFloor.bumpMap = fp.bumpMap;
         matFloor.roughness = isDark ? 0.96 : 1.0;
-        matFloor.metalness = isDark ? 0.06 : 0.0;
-        matFloor.envMapIntensity = isDark ? 0.65 : 0.22;
+        matFloor.metalness = isDark ? 0.08 : 0.0;
+        matFloor.envMapIntensity = isDark ? 0.55 : 0.16;
         matFloor.needsUpdate = true;
 
         const wp = isDark ? wallDarkPBR : wallLightPBR;
         matWall.map = wp.map; matWall.bumpMap = wp.bumpMap;
+        matWall.envMapIntensity = isDark ? 0.42 : 0.2;
         matWall.needsUpdate = true;
 
         const wdp = isDark ? woodDarkPBR : woodLightPBR;
         matWood.map = wdp.map; matWood.bumpMap = wdp.bumpMap;
         matWood.roughness = isDark ? 0.46 : 0.56;
-        matWood.envMapIntensity = isDark ? 0.72 : 0.38;
+        matWood.envMapIntensity = isDark ? 0.58 : 0.26;
         matWood.needsUpdate = true;
 
         const cp = isDark ? chairDarkPBR : chairLightPBR;
         matChair.map = cp.map; matChair.bumpMap = cp.bumpMap;
+        matChair.envMapIntensity = isDark ? 0.42 : 0.18;
         matChair.needsUpdate = true;
 
         const dmp = isDark ? deskMatDarkPBR : deskMatLightPBR;
         matDeskMat.map = dmp.map; matDeskMat.bumpMap = dmp.bumpMap;
+        matDeskMat.envMapIntensity = isDark ? 0.4 : 0.18;
         matDeskMat.needsUpdate = true;
 
         const sp = isDark ? sofaDarkPBR : sofaLightPBR;
         sofaMat.map = sp.map; sofaMat.bumpMap = sp.bumpMap;
+        sofaMat.envMapIntensity = isDark ? 0.42 : 0.18;
         sofaMat.needsUpdate = true;
 
         const rp = isDark ? rugDarkPBR : rugLightPBR;
         rugMat.map = rp.map; rugMat.bumpMap = rp.bumpMap;
+        rugMat.envMapIntensity = isDark ? 0.35 : 0.15;
         rugMat.needsUpdate = true;
 
         // Swap architectural brand wall sign (obsidian backlit night panel vs matte warm-stone day panel)
         signMat.map = isDark ? signDarkTex : signLightTex;
         signMat.emissiveMap = signMat.map;
-        signMat.emissiveIntensity = isDark ? 0.42 : 0.0;
-        signMat.roughness = isDark ? 0.28 : 0.76;
+        signMat.emissiveIntensity = isDark ? 0.45 : 0.0;
+        signMat.roughness = isDark ? 0.28 : 0.78;
         signMat.metalness = isDark ? 0.08 : 0.02;
+        signMat.envMapIntensity = isDark ? 0.45 : 0.16;
         signMat.needsUpdate = true;
 
-        // Adapt brushed gunmetal / anodized aluminum, bezels, ceramics, zone mats, plants, glass & contact AO
-        matTrim.color.setHex(isDark ? 0x4C586B : 0xA0A8B2);
-        matTrim.roughness = isDark ? 0.62 : 0.66;
-        matSteel.color.setHex(isDark ? 0x556377 : 0x647080);
-        matSteel.roughness = isDark ? 0.60 : 0.64;
-        matBezel.color.setHex(isDark ? 0x1A212E : 0x2D3542);
-        matMug.color.setHex(isDark ? 0xE8ECF2 : 0xFAF8F3);
-        matPotCeramic.color.setHex(isDark ? 0x3E4858 : 0xEAE5DA);
-        matZone.color.setHex(isDark ? 0x151C28 : 0xAFAEA7);
-        pillowMat.color.setHex(isDark ? 0xC94B32 : 0xD4684E);
-        matGlass.color.setHex(isDark ? 0x9BCBF6 : 0xCFE7FA);
-        matGlass.opacity = isDark ? 0.14 : 0.14;
-        matGlass.envMapIntensity = isDark ? 1.35 : 0.85;
-        matAO.opacity = isDark ? 0.72 : 0.36;
-        matFrostedBand.opacity = isDark ? 0.14 : 0.32;
+        // True real-world sRGB albedos (ColorManagement.legacyMode = false handles sRGB -> linear!)
+        matTrim.color.setHex(isDark ? 0x607086 : 0x55606F);
+        matTrim.roughness = isDark ? 0.56 : 0.62;
+        matTrim.envMapIntensity = isDark ? 1.15 : 0.9;
+        matSteel.color.setHex(isDark ? 0x6A7A90 : 0x434D5B);
+        matSteel.roughness = isDark ? 0.56 : 0.6;
+        matSteel.envMapIntensity = isDark ? 1.15 : 0.92;
+        matBezel.color.setHex(isDark ? 0x1E2634 : 0x222832);
+        matBezel.envMapIntensity = isDark ? 0.6 : 0.32;
+        matMug.color.setHex(isDark ? 0xE2E8F0 : 0xECE8E0);
+        matPotCeramic.color.setHex(isDark ? 0x525E72 : 0xCEC7BC);
+        matPotCeramic.envMapIntensity = isDark ? 0.42 : 0.24;
+        matPlant.color.setHex(isDark ? 0x2B7648 : 0x2B7447);
+        matPlantLight.color.setHex(isDark ? 0x3A965E : 0x3E8F5B);
+        matZone.color.setHex(isDark ? 0x1F2736 : 0x828486);
+        matZone.envMapIntensity = isDark ? 0.38 : 0.16;
+        pillowMat.color.setHex(isDark ? 0xC94B32 : 0xB8442B);
+        pillowMat.envMapIntensity = isDark ? 0.35 : 0.18;
+        matGlass.color.setHex(isDark ? 0x9BCBF6 : 0xAED4F2);
+        matGlass.opacity = isDark ? 0.14 : 0.12;
+        matGlass.envMapIntensity = isDark ? 1.35 : 1.1;
+        matAO.opacity = isDark ? 0.72 : 0.38;
+        matFrostedBand.opacity = isDark ? 0.14 : 0.2;
 
         towerMat.map = isDark ? skyDarkTex : skyLightTex;
         towerMat.emissiveMap = towerMat.map;
-        towerMat.emissiveIntensity = isDark ? 0.55 : 0.0;
-        towerMat.roughness = isDark ? 0.55 : 0.68;
+        towerMat.emissiveIntensity = isDark ? 0.52 : 0.0;
+        towerMat.roughness = isDark ? 0.55 : 0.65;
+        towerMat.envMapIntensity = isDark ? 0.4 : 0.3;
         towerMat.needsUpdate = true;
 
-        // Real architectural lighting ratios (Dark: cool twilight + warm 3000K amber lamps | Light: crisp daylight studio)
-        hemi.color.setHex(isDark ? 0x7892B8 : 0xD8ECFF);
-        hemi.groundColor.setHex(isDark ? 0x2B241E : 0xACA292);
-        hemi.intensity = isDark ? 0.52 : 0.68;
-        sun.color.setHex(isDark ? 0xC7DCFF : 0xFFF6E8);
-        sun.intensity = isDark ? 0.72 : 1.38;
-        rimFill.color.setHex(isDark ? 0x93C5FD : 0xCBE3FF);
-        rimFill.intensity = isDark ? 0.42 : 0.26;
-        deskLamps.forEach(l => { l.color.setHex(0xFFB668); l.distance = 6.5; l.intensity = isDark ? 2.8 : 0.0; });
+        // Calibrated for Three.js r147 (ColorManagement.legacyMode = false, legacy light scaling)
+        hemi.color.setHex(isDark ? 0x92A6C2 : 0xEBF3FC);
+        hemi.groundColor.setHex(isDark ? 0x3E352D : 0x8A8276);
+        hemi.intensity = isDark ? 0.58 : 0.58;
+        sun.color.setHex(isDark ? 0xDCE8FF : 0xFFF5E6);
+        sun.intensity = isDark ? 0.68 : 0.78;
+        rimFill.color.setHex(isDark ? 0x8BB8F0 : 0xB4D0EC);
+        rimFill.intensity = isDark ? 0.34 : 0.18;
+        deskLamps.forEach(l => { l.color.setHex(0xFFAF5F); l.distance = 7.0; l.intensity = isDark ? 3.2 : 0.0; });
         if (isDark) matBulb.color.setRGB(1.95, 1.42, 0.88);
-        else matBulb.color.setHex(0xE8E4DC);
+        else matBulb.color.setHex(0xC8C2B8);
         deskLampBulbs.forEach(b => { b.visible = true; });
-        screenMats.forEach(m => { m.emissiveIntensity = isDark ? 0.48 : 0.12; });
-        ceilingLightMats.forEach(m => m.color.setRGB(isDark ? 1.24 : 1.0, isDark ? 1.38 : 1.0, isDark ? 1.66 : 0.98));
-        coveGlowMat.color.setRGB(isDark ? 1.18 : 0.88, isDark ? 0.86 : 0.80, isDark ? 0.58 : 0.68);
-        cableMat.color.setRGB(isDark ? 1.82 : 0.92, isDark ? 0.48 : 0.28, isDark ? 0.24 : 0.14);
-        signGlowMat.color.setRGB(isDark ? 1.52 : 0.78, isDark ? 0.42 : 0.34, isDark ? 0.24 : 0.24);
-        activeRingMat.color.setRGB(isDark ? 1.8 : 1.15, isDark ? 0.55 : 0.34, isDark ? 0.25 : 0.14);
-        moteMat.color.setHex(isDark ? 0xFF8A65 : 0xFFF4DC);
-        moteMat.opacity = isDark ? 0.36 : 0.14;
+        screenMats.forEach(m => { m.emissiveIntensity = isDark ? 0.48 : 0.08; });
+        ceilingLightMats.forEach(m => m.color.setRGB(isDark ? 1.24 : 0.86, isDark ? 1.38 : 0.86, isDark ? 1.66 : 0.84));
+        coveGlowMat.color.setRGB(isDark ? 1.18 : 0.68, isDark ? 0.86 : 0.60, isDark ? 0.58 : 0.50);
+        cableMat.color.setRGB(isDark ? 1.82 : 0.72, isDark ? 0.48 : 0.22, isDark ? 0.24 : 0.12);
+        signGlowMat.color.setRGB(isDark ? 1.52 : 0.55, isDark ? 0.42 : 0.22, isDark ? 0.24 : 0.16);
+        activeRingMat.color.setRGB(isDark ? 1.8 : 0.92, isDark ? 0.55 : 0.26, isDark ? 0.25 : 0.10);
+        activeRingMat.opacity = isDark ? 0.85 : 0.6;
+        moteMat.color.setHex(isDark ? 0xFF8A65 : 0xF5E6C8);
+        moteMat.opacity = isDark ? 0.36 : 0.1;
         grid.visible = isDark;
         grid.material.opacity = isDark ? 0.06 : 0.0;
 
-        renderer.toneMappingExposure = isDark ? 1.06 : 0.92;
+        renderer.toneMappingExposure = isDark ? 1.08 : 0.96;
         if (bloomEnabled) {
-          extractMat.uniforms.threshold.value = isDark ? 0.96 : 1.75;
-          compositeMat.uniforms.bloomStrength.value = isDark ? 0.42 : 0.05;
-          compositeMat.uniforms.exposure.value = isDark ? 1.06 : 0.92;
-          compositeMat.uniforms.vignette.value = isDark ? 0.2 : 0.05;
+          extractMat.uniforms.threshold.value = isDark ? 0.94 : 1.85;
+          compositeMat.uniforms.bloomStrength.value = isDark ? 0.42 : 0.04;
+          compositeMat.uniforms.exposure.value = isDark ? 1.08 : 0.96;
+          compositeMat.uniforms.vignette.value = isDark ? 0.18 : 0.06;
         }
         updateVisuals();
       }
@@ -4536,12 +4555,20 @@
           staffHeads.forEach((h, i) => { h.position.y = 1.32 + Math.sin(elapsed * 2.1 + i) * 0.02; });
           leds.forEach((led, i) => { led.visible = Math.sin(elapsed * 4.5 + i * 1.7) > -0.2; });
         }
+        const drawerOpenNow = document.body.classList.contains('drawer-open');
         beacons.forEach((b, i) => {
           if (!isReduced) {
             b.mesh.rotation.y += 1.5 * dt;
             b.mesh.position.y = 2.35 + Math.sin(elapsed * 2.5 + i) * 0.1;
           }
-          padMats[i].opacity = hoveredIdx === i ? 0.42 : (i === appData.activeDesk ? 0.32 : 0.14);
+          if (currentIsDark) {
+            padMats[i].opacity = hoveredIdx === i ? 0.36 : (i === appData.activeDesk ? 0.24 : 0.1);
+          } else {
+            padMats[i].opacity = hoveredIdx === i ? 0.28 : (i === appData.activeDesk ? 0.18 : 0.06);
+          }
+        });
+        signboards.forEach(sb => {
+          if (sb.sprite) sb.sprite.visible = !(drawerOpenNow && sb.idx === appData.activeDesk);
         });
 
         for (let i = packets.length - 1; i >= 0; i--) {
