@@ -3493,22 +3493,44 @@
         const c = document.createElement('canvas');
         c.width = 768; c.height = 160;
         const ctx = c.getContext('2d');
-        if (isDark) {
-          ctx.fillStyle = '#0B111E'; ctx.fillRect(0, 0, 768, 160);
-          ctx.strokeStyle = '#FF5533'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, 760, 152);
-          ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 54px system-ui, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('BRIEFREADY // OFFICE', 384, 86);
-          ctx.fillStyle = '#FF785A'; ctx.font = 'bold 19px ui-monospace, monospace';
-          ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 128);
-        } else {
-          ctx.fillStyle = '#F0ECE4'; ctx.fillRect(0, 0, 768, 160);
-          ctx.strokeStyle = '#C82E12'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 760, 152);
-          ctx.fillStyle = '#0F172A'; ctx.font = 'bold 54px system-ui, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('BRIEFREADY // OFFICE', 384, 86);
-          ctx.fillStyle = '#A82610'; ctx.font = 'bold 19px ui-monospace, monospace';
-          ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 128);
-        }
-        return setColorTex(new THREE.CanvasTexture(c));
+        const drawPanel = () => {
+          ctx.clearRect(0, 0, 768, 160);
+          if (isDark) {
+            ctx.fillStyle = '#0B111E'; ctx.fillRect(0, 0, 768, 160);
+            ctx.strokeStyle = '#FF5533'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, 760, 152);
+          } else {
+            ctx.fillStyle = '#F0ECE4'; ctx.fillRect(0, 0, 768, 160);
+            ctx.strokeStyle = '#C82E12'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 760, 152);
+          }
+        };
+        drawPanel();
+        ctx.fillStyle = isDark ? '#FFFFFF' : '#0F172A';
+        ctx.font = 'bold 54px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BRIEFREADY', 384, 88);
+        ctx.fillStyle = isDark ? '#FF785A' : '#A82610';
+        ctx.font = 'bold 17px ui-monospace, monospace';
+        ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 134);
+
+        const tex = setColorTex(new THREE.CanvasTexture(c));
+        const img = new Image();
+        const prefix = window.location.protocol === 'file:' ? '../assets/' : '/assets/';
+        img.onload = () => {
+          drawPanel();
+          const maxW = 540;
+          const maxH = 92;
+          const ratio = Math.min(maxW / Math.max(1, img.width), maxH / Math.max(1, img.height));
+          const dw = img.width * ratio;
+          const dh = img.height * ratio;
+          ctx.drawImage(img, (768 - dw) / 2, 16 + (maxH - dh) / 2, dw, dh);
+          ctx.fillStyle = isDark ? '#FF785A' : '#A82610';
+          ctx.font = 'bold 17px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('REQUIREMENT CLARIFICATION WORKFLOW', 384, 136);
+          tex.needsUpdate = true;
+        };
+        img.src = `${prefix}${isDark ? 'briefready-logo-dark.png' : 'briefready-logo-light.png'}`;
+        return tex;
       }
 
       function makeKeyboardTex() {
