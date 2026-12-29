@@ -358,7 +358,7 @@
     const nodes = []; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) {
       const p = n.parentElement;
-      if (!p || ['SCRIPT', 'STYLE', 'SELECT', 'OPTION'].includes(p.tagName) || p.closest('.brh-lang-grid')) continue;
+      if (!p || ['SCRIPT', 'STYLE', 'SELECT', 'OPTION'].includes(p.tagName) || p.closest('.brh-lang-grid, .brh-brand, [data-no-translate="1"]')) continue;
       const cur = n.nodeValue || ''; const prev = appliedTextMap.get(n);
       if (!origTextMap.has(n) || (prev !== undefined && cur !== prev)) origTextMap.set(n, cur);
       const t = (origTextMap.get(n) || '').trim();
@@ -370,7 +370,9 @@
   async function translateHome(code) {
     activeLang = code || 'en';
     try { localStorage.setItem(LANG_KEY, activeLang); } catch { /* ignore */ }
+    const iso = LANG_TO_ISO[activeLang] || 'en';
     document.documentElement.dir = activeLang === 'ur' ? 'rtl' : 'ltr';
+    document.documentElement.lang = iso;
     document.querySelectorAll('.brh-lang-card').forEach((c) => c.classList.toggle('is-current', c.dataset.lang === activeLang));
     const sel = $('br-home-lang'); if (sel && sel.value !== activeLang) sel.value = activeLang;
     const myRun = ++txRunId; const nodes = collectNodes();
@@ -378,7 +380,6 @@
       nodes.forEach((n) => { const o = origTextMap.get(n); if (o !== undefined) { n.nodeValue = o; appliedTextMap.set(n, o); } });
       setBadge(''); return;
     }
-    const iso = LANG_TO_ISO[activeLang] || 'en';
     const paint = () => nodes.forEach((n) => {
       const o = origTextMap.get(n) || ''; const k = o.trim();
       const tx = txCache[`${activeLang}::${k}`] || txCache[`${iso}::${k}`];
@@ -390,34 +391,39 @@
     const t0 = performance.now(); setBadge(`🌐 Translating (${missing.length})...`);
     const chunks = []; let cur = []; let len = 0;
     for (const s of missing) {
-      if (cur.length && (len + s.length + 1 > 1600 || cur.length >= 22)) { chunks.push(cur); cur = []; len = 0; }
+      if (cur.length && (len + s.length + 1 > 900 || cur.length >= 10)) { chunks.push(cur); cur = []; len = 0; }
       cur.push(s); len += s.length + 1;
     }
     if (cur.length) chunks.push(cur);
-    await Promise.all(chunks.map(async (ch) => {
-      const joined = ch.map((s) => s.replace(/\r?\n/g, ' ⏎ ')).join('\n');
-      try {
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(iso)}&dt=t&q=${encodeURIComponent(joined)}`);
-        if (r.ok) {
-          const data = await r.json();
-          const lines = (Array.isArray(data?.[0]) ? data[0] : []).map((s) => s?.[0] || '').join('').split('\n');
-          if (lines.length === ch.length) {
-            ch.forEach((s, i) => { const c = (lines[i] || '').replace(/\s*⏎\s*/g, '\n').trim(); if (c) { txCache[`${activeLang}::${s}`] = c; txCache[`${iso}::${s}`] = c; } });
-            return;
+    for (let ci = 0; ci < chunks.length; ci += 3) {
+      if (myRun !== txRunId) return;
+      await Promise.all(chunks.slice(ci, ci + 3).map(async (ch) => {
+        const joined = ch.map((s) => s.replace(/\r?\n/g, ' ⏎ ')).join('\n');
+        try {
+          const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(iso)}&dt=t&q=${encodeURIComponent(joined)}`);
+          if (r.ok) {
+            const data = await r.json();
+            const lines = (Array.isArray(data?.[0]) ? data[0] : []).map((s) => s?.[0] || '').join('').split('\n');
+            if (lines.length === ch.length) {
+              ch.forEach((s, i) => { const c = (lines[i] || '').replace(/\s*⏎\s*/g, '\n').trim(); if (c) { txCache[`${activeLang}::${s}`] = c; txCache[`${iso}::${s}`] = c; } });
+              return;
+            }
           }
+        } catch { /* fallback */ }
+        // Cascade fallback: Lingva -> MyMemory (preserves resilience when GTX rate-limits!)
+        for (const s of ch) {
+          if (myRun !== txRunId) return;
+          try {
+            const lv = await fetch(`https://lingva.ml/api/v1/en/${encodeURIComponent(iso)}/${encodeURIComponent(s.slice(0, 600))}`);
+            if (lv.ok) { const ljson = await lv.json(); if (ljson?.translation) { txCache[`${activeLang}::${s}`] = ljson.translation; txCache[`${iso}::${s}`] = ljson.translation; continue; } }
+          } catch { /* fallback */ }
+          try {
+            const r2 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(s.slice(0, 480))}&langpair=en|${encodeURIComponent(iso)}`);
+            if (r2.ok) { const j = await r2.json(); const tx = (j?.responseData?.translatedText || '').trim(); if (tx && !tx.toUpperCase().includes('MYMEMORY WARNING')) { txCache[`${activeLang}::${s}`] = tx; txCache[`${iso}::${s}`] = tx; } }
+          } catch { /* ignore */ }
         }
-      } catch { /* fallback */ }
-      await Promise.all(ch.slice(0, 10).map(async (s) => {
-        try {
-          const lv = await fetch(`https://lingva.ml/api/v1/en/${encodeURIComponent(iso)}/${encodeURIComponent(s.slice(0, 800))}`);
-          if (lv.ok) { const ljson = await lv.json(); if (ljson?.translation) { txCache[`${activeLang}::${s}`] = ljson.translation; txCache[`${iso}::${s}`] = ljson.translation; return; } }
-        } catch { /* ignore */ }
-        try {
-          const r2 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(s.slice(0, 480))}&langpair=en|${encodeURIComponent(iso)}`);
-          if (r2.ok) { const j = await r2.json(); const tx = (j?.responseData?.translatedText || '').trim(); if (tx && !tx.toUpperCase().includes('MYMEMORY WARNING')) { txCache[`${activeLang}::${s}`] = tx; txCache[`${iso}::${s}`] = tx; } }
-        } catch { /* ignore */ }
       }));
-    }));
+    }
     if (myRun !== txRunId) return;
     try { const s = JSON.stringify(txCache); if (s.length < 400000) localStorage.setItem(CACHE_KEY, s); } catch { /* ignore */ }
     paint(); setBadge(`✓ ${((performance.now() - t0) / 1000).toFixed(1)}s`);
@@ -919,7 +925,12 @@
           el('div', { className: 'stack', style: { gap: '8px' } },
             el('span', { className: 'brh-eyebrow', style: { alignSelf: 'flex-start' } }, 'FAQ'),
             el('h2', { className: 'brh-h2' }, 'Questions, answered.')),
-          el('div', { className: 'brh-faq-list' }, ...FAQ_DATA.map(([q, a]) => el('details', { className: 'brh-faq-item' }, el('summary', {}, q), el('div', { className: 'brh-faq-body' }, a)))))));
+          el('div', { className: 'brh-faq-list' }, ...FAQ_DATA.map(([q, a]) => {
+            const sumEl = el('summary', { 'aria-expanded': 'false' }, q);
+            const detEl = el('details', { className: 'brh-faq-item' }, sumEl, el('div', { className: 'brh-faq-body' }, a));
+            detEl.addEventListener('toggle', () => sumEl.setAttribute('aria-expanded', String(detEl.open)));
+            return detEl;
+          })))));
 
     // BAND 12: Finale + Footer
     const finalFx = el('div', { className: 'brh-band-fx brh-fx-final', 'aria-hidden': 'true' },

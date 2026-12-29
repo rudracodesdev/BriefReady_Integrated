@@ -1400,19 +1400,24 @@
       for (let i = 0; i < 6; i++) {
         const badge = document.getElementById(`dock-st-${i}`);
         const btn = document.querySelector(`.dock-btn[data-st="${i}"]`);
-        if (!badge || !btn) continue;
+        if (!btn) continue;
         const lockedByNoAnalysis = !analyzed && i >= 1 && i <= 4;
         btn.classList.toggle('is-hidden', lockedByNoAnalysis);
         const isSelected = isDrawerOpen && appData.activeDesk === i;
         btn.classList.toggle('is-selected', isSelected);
+        btn.classList.toggle('is-cleared', Boolean(state.cleared[i]));
         btn.classList.toggle('is-next', !isDrawerOpen && i === nextIdx);
-        if (i === 5) {
-          badge.className = isSelected ? 'stamp stamp-accent' : 'stamp stamp-ink';
-          badge.textContent = isSelected ? 'LIVE' : 'READY';
-        } else if (state.cleared[i]) { badge.className = 'stamp stamp-conf'; badge.textContent = 'DONE ✓'; }
-        else if (isSelected) { badge.className = 'stamp stamp-accent'; badge.textContent = 'ACTIVE'; }
-        else if (!isDrawerOpen && i === nextIdx) { badge.className = 'stamp stamp-accent'; badge.textContent = i === 0 ? 'START HERE' : 'NEXT'; }
-        else { badge.className = 'stamp stamp-ink'; badge.textContent = 'WAITING'; }
+        if (isSelected) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+        if (badge) {
+          if (i === 5) {
+            badge.className = isSelected ? 'stamp stamp-accent' : 'stamp stamp-ink';
+            badge.textContent = isSelected ? 'LIVE' : 'READY';
+          } else if (state.cleared[i]) { badge.className = 'stamp stamp-conf'; badge.textContent = 'DONE ✓'; }
+          else if (isSelected) { badge.className = 'stamp stamp-accent'; badge.textContent = 'ACTIVE'; }
+          else if (!isDrawerOpen && i === nextIdx) { badge.className = 'stamp stamp-accent'; badge.textContent = i === 0 ? 'START HERE' : 'NEXT'; }
+          else { badge.className = 'stamp stamp-ink'; badge.textContent = 'WAITING'; }
+        }
       }
       const nextBtn = document.getElementById('drawer-next-btn');
       if (nextBtn) {
@@ -1463,6 +1468,10 @@
           tabindex: '0',
           role: 'button',
           onClick: () => {
+            if (item.quote) {
+              window.__BR_ACTIVE_READER_PHRASE = item.quote;
+              try { window.dispatchEvent(new CustomEvent('briefready:rendered', { detail: { project: activeProj } })); } catch { /* ignore */ }
+            }
             const cardEl = document.getElementById(`finding-card-${item.id}`);
             if (cardEl) {
               cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1572,7 +1581,13 @@
           id: `finding-card-${item.id}`,
           className: 'card finding-card-item',
           style: { textAlign: 'left', width: '100%', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' },
-          onClick: () => flashQuote(item.id)
+          onClick: () => {
+            if (item.quote) {
+              window.__BR_ACTIVE_READER_PHRASE = item.quote;
+              try { window.dispatchEvent(new CustomEvent('briefready:rendered', { detail: { project: getActiveProject() } })); } catch { /* ignore */ }
+            }
+            flashQuote(item.id);
+          }
         }, ...children);
       }));
     }
@@ -1758,6 +1773,7 @@
               });
               toast(check.can_approve ? 'PROJECT APPROVED ON BACKEND' : 'LOGGED CHANGES REQUESTED');
               renderBackendSignoffBar();
+              if (!check.can_approve) openRulesModal(proj);
             } catch (err) { toast(`APPROVAL BLOCKED: ${err.message}`); }
           }
         }, check.can_approve ? '✓ Approve Sign-Off' : `Request Changes (${check.blocker_count})`);
@@ -1945,7 +1961,15 @@
     }
 
     function renderDispatchSection() {
-      document.getElementById('questions-pre').textContent = buildQuestionsText(getActiveProject());
+      const qPre = document.getElementById('questions-pre');
+      const rawQuestions = buildQuestionsText(getActiveProject());
+      if (qPre) {
+        qPre.dataset.brRawCopy = rawQuestions;
+        qPre.dataset.brPlainBackup = rawQuestions;
+        qPre.dataset.brMcqActive = '0';
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, rawQuestions, { compact: true });
+        else qPre.textContent = rawQuestions;
+      }
       document.querySelectorAll('.fmt-btn').forEach(b => {
         const on = b.dataset.fmt === state.fmt;
         b.setAttribute('aria-pressed', String(on));
@@ -2123,11 +2147,6 @@
         const srcTa = document.getElementById('source-input');
         if (srcTa && srcTa.value !== (state.sourceText || '')) srcTa.value = state.sourceText || '';
       }
-      if (window.innerWidth <= 768) {
-        renderHUD();
-        document.getElementById(`sec-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
       const meta = DESK_META[idx] || DESK_META[0];
       document.documentElement.style.setProperty('--desk-accent', meta.accent);
       document.getElementById('drawer-kicker').textContent = meta.kicker;
@@ -2142,11 +2161,16 @@
         nextBtn.textContent = ord.indexOf(idx) >= ord.length - 1 ? 'Share Link →' : 'Next →';
         nextBtn.classList.remove('is-hidden');
       }
-      const dBody = drawer.querySelector('.drawer-body');
-      if (dBody) dBody.scrollTo({ top: 0, behavior: 'smooth' });
       document.querySelectorAll('.drawer-section').forEach((p, i) => p.classList.toggle('is-active', i === idx));
       drawer.className = `hud-surface is-open desk-mode-${idx}`;
       document.body.classList.add('drawer-open');
+      if (window.innerWidth <= 768) {
+        renderHUD();
+        document.getElementById(`sec-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const dBody = drawer.querySelector('.drawer-body');
+      if (dBody) dBody.scrollTo({ top: 0, behavior: 'smooth' });
       renderHUD();
       officeCanvas?.focusDesk?.(idx);
       if (wasClosed) setTimeout(() => document.getElementById('drawer-prev-btn')?.focus(), 60);
@@ -2271,7 +2295,7 @@
 
     async function checkBackendHealthAndSync(silent = true) {
       try {
-        await apiFetch('/health', { timeoutMs: 8500 });
+        await apiFetch('/health', { timeoutMs: 25000 });
         apiConfig.online = true;
         apiConfig.lastError = '';
         // Only load previous projects when an individual profile is signed in with a backend Bearer token.
@@ -2485,7 +2509,11 @@
       });
     });
 
-    document.querySelectorAll('.dock-btn').forEach(btn => btn.addEventListener('click', () => selectDesk(Number(btn.dataset.st))));
+    document.querySelectorAll('.dock-btn[data-st]').forEach(btn => btn.addEventListener('click', () => selectDesk(Number(btn.dataset.st))));
+    document.getElementById('drawer-overview-btn')?.addEventListener('click', () => {
+      officeCanvas?.resetOverview?.();
+      closeDrawer();
+    });
     document.getElementById('drawer-prev-btn').addEventListener('click', () => {
       const ord = hasAnalysisData() ? WORKFLOW_ORDER : [0, 5];
       const pos = ord.indexOf(appData.activeDesk);
@@ -2501,6 +2529,10 @@
       }
       selectDesk(ord[pos + 1]);
     });
+    if (window.location.protocol === 'file:') {
+      document.getElementById('brand-home-btn')?.setAttribute('href', '../index.html');
+      document.getElementById('dock-home-btn')?.setAttribute('href', '../index.html');
+    }
     document.getElementById('brand-home-btn')?.addEventListener('click', (e) => {
       if (e.currentTarget.tagName === 'A') return;
       window.location.href = window.location.protocol === 'file:' ? '../index.html' : '/';
@@ -2623,8 +2655,8 @@
 
     document.querySelectorAll('.fmt-btn').forEach(btn => btn.addEventListener('click', () => { state.fmt = btn.dataset.fmt; renderDispatchSection(); scheduleSave(); }));
     document.getElementById('copy-questions-btn').addEventListener('click', async () => {
-      const proj = getActiveProject();
-      const txt = buildQuestionsText(proj);
+      const qPre = document.getElementById('questions-pre');
+      const txt = qPre?.dataset?.brRawCopy || buildQuestionsText(getActiveProject());
       copyText(txt, `COPIED ${state.fmt.toUpperCase()} QUESTIONS`);
       markDeskCleared(4);
     });

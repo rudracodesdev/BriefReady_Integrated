@@ -77,29 +77,27 @@
       </a>
 
       <nav id="bottom-dock" aria-label="BriefReady Workspaces">
+        <a id="dock-home-btn" href="/" class="dock-btn dock-home-link" title="Return to BriefReady Home">
+          <span data-no-translate="1">🏠 Home</span>
+        </a>
+        <span class="dock-sep" aria-hidden="true"></span>
         <button type="button" class="dock-btn" data-st="0">
-          <span>INTAKE</span>
-          <span class="stamp stamp-accent" id="dock-st-0">START HERE</span>
+          <span>Intake</span>
         </button>
         <button type="button" class="dock-btn" data-st="5">
-          <span id="dock-lbl-5">LIVE CALL</span>
-          <span class="stamp stamp-ink" id="dock-st-5">READY</span>
+          <span id="dock-lbl-5">Live Call</span>
         </button>
         <button type="button" class="dock-btn" data-st="1">
-          <span>EVIDENCE AUDIT</span>
-          <span class="stamp stamp-ink" id="dock-st-1">WAITING</span>
+          <span>Evidence Audit</span>
         </button>
         <button type="button" class="dock-btn" data-st="2">
-          <span>RISKS &amp; GRAPH</span>
-          <span class="stamp stamp-ink" id="dock-st-2">WAITING</span>
+          <span>Risks &amp; Graph</span>
         </button>
         <button type="button" class="dock-btn" data-st="3">
-          <span>PROJECT BRIEF</span>
-          <span class="stamp stamp-ink" id="dock-st-3">WAITING</span>
+          <span>Project Brief</span>
         </button>
         <button type="button" class="dock-btn" data-st="4">
-          <span id="dock-lbl-4">MCQS &amp; SHIELD</span>
-          <span class="stamp stamp-ink" id="dock-st-4">WAITING</span>
+          <span id="dock-lbl-4">MCQs &amp; Shield</span>
         </button>
       </nav>
 
@@ -203,6 +201,7 @@
         <div id="drawer-hint-bar" class="br-hint-bar">Paste a client message or pick a 1-click Stress-Test sample, then press Analyze Now (Ctrl+Enter).</div>
       </div>
       <div class="btn-group no-print">
+        <button id="drawer-overview-btn" type="button" class="btn btn-subtle btn-sm" aria-label="Return to Office Overview" title="Close desk and return to Office Overview">← Overview</button>
         <button id="drawer-prev-btn" type="button" class="btn btn-sky btn-sm" aria-label="Previous desk">← Prev</button>
         <button id="drawer-next-btn" type="button" class="btn btn-accent btn-sm" aria-label="Next desk">Next →</button>
       </div>
@@ -834,6 +833,7 @@
   </footer>
 
   <script defer src="/three.min.js"></script>
+  <script defer src="/md-render.js"></script>
   <script defer src="/app.js"></script>
   <script defer src="/award-features.js"></script>
   <script defer src="/winners-features.js"></script>

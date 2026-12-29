@@ -532,18 +532,30 @@
 
   function calcLocalScore(proj) {
     const items = proj?.items || [];
+    const brief = proj?.brief || {};
     if (!items.length) return 0;
-    const conf = items.filter((i) => i.status === 'confirmed').length;
-    return Math.round((conf / items.length) * 100);
+    const scoreOf = (pred, fallback = 30) => {
+      const matched = items.filter(pred);
+      if (!matched.length) return fallback;
+      const pts = matched.reduce((s, it) => s + (it.status === 'confirmed' ? 1 : (it.status === 'unclear' ? 0.45 : 0)), 0);
+      return Math.round((pts / matched.length) * 100);
+    };
+    const isConf = (k) => brief[k]?.confirmed && (brief[k]?.value || '').trim().length > 0;
+    const pillars = [
+      { weight: 25, score: scoreOf((i) => ['PAGES_SCOPE', 'FEATURES', 'CONDITIONAL_SCOPE', 'VAGUE_WORD'].includes(i.cat), 40) },
+      { weight: 20, score: isConf('summary') ? 100 : scoreOf((i) => i.cat === 'DELIVERABLE', 20) },
+      { weight: 20, score: isConf('deadline') ? 100 : scoreOf((i) => i.cat === 'DEADLINE', 0) },
+      { weight: 15, score: isConf('contentOwner') ? 100 : scoreOf((i) => i.cat === 'CONTENT_OWNER', 0) },
+      { weight: 20, score: isConf('definitionOfDone') ? 100 : scoreOf((i) => i.cat === 'DEFINITION_OF_DONE', 0) }
+    ];
+    return Math.round(pillars.reduce((acc, p) => acc + p.score * p.weight, 0) / 100);
   }
 
   function syncProjectMetaAfterMcq(proj) {
     const items = proj?.items || [];
     if (!items.length) return;
-    const confCount = items.filter((i) => i.status === 'confirmed').length;
     const missCount = items.filter((i) => i.status === 'missing').length;
-    const uncCount = items.filter((i) => i.status === 'unclear').length;
-    const newScore = Math.max(0, Math.min(100, Math.round((confCount / items.length) * 100)));
+    const newScore = Math.max(0, Math.min(100, calcLocalScore(proj)));
     if (proj.backendMeta && typeof proj.backendMeta === 'object') {
       proj.backendMeta.readiness_score = newScore;
       proj.backendMeta.risk_level = newScore >= 75 && missCount === 0 ? 'low' : (newScore >= 45 ? 'medium' : 'high');
@@ -557,7 +569,6 @@
     // Keep project diff stats readable
     if (Array.isArray(proj.scoreLog)) proj.scoreLog.push({ v: proj.scoreLog.length + 1, score: newScore });
     else proj.scoreLog = [{ v: 1, score: newScore }];
-    void uncCount;
   }
 
   function applyInstantAnswer(proj, item, answerText, silent = false) {
@@ -742,7 +753,7 @@
       setTimeout(() => generateAiMcqs(proj, { manual: false }), 120);
     }
 
-    box.replaceChildren(
+    box.replaceChildren(...[
       el('div', { className: 'row-between' },
         el('div', { className: 'btn-group' },
           el('span', { className: 'mono-label accent-text' },
@@ -822,7 +833,7 @@
               }
             }, picked ? 'Update' : (staged ? 'Apply Now ✓' : 'Apply'))));
       })
-    );
+    ].filter(Boolean));
   }
 
   // -------------------------------------------------------------------------
@@ -892,10 +903,16 @@
 
     const editorEl = es.mdMode === 'edit'
       ? el('textarea', { rows: '7', value: md, onInput: (e) => { es.customMd = e.target.value; } })
-      : el('div', { className: 'br-md-preview' }, md);
+      : (window.BriefReadyMD
+        ? (() => {
+            const d = el('div', { className: 'br-md-preview' });
+            window.BriefReadyMD.render(d, md);
+            return d;
+          })()
+        : el('div', { className: 'br-md-preview' }, md));
     if (es.mdMode === 'edit') editorEl.value = md;
 
-    box.replaceChildren(
+    box.replaceChildren(...[
       el('div', { className: 'row-between' },
         el('div', { className: 'btn-group' },
           el('span', { className: 'mono-label accent-text' }, 'MARKDOWN BRIEF EDITOR'),
@@ -905,7 +922,7 @@
           el('button', { type: 'button', className: 'btn btn-sm btn-sky', onClick: () => studio()?.copyText(md, 'CLIENT BRIEF COPIED') }, 'Copy Client Copy'),
           el('button', { type: 'button', className: 'btn btn-sm btn-amber', onClick: () => studio()?.copyText(`${md}\n\n---\nINTERNAL NOTES:\n${(proj.diffLog || []).join('\n') || 'None'}`, 'INTERNAL FULL NOTES COPIED') }, 'Copy My Copy (Internal)'))),
       editorEl
-    );
+    ].filter(Boolean));
   }
 
   // -------------------------------------------------------------------------
@@ -971,6 +988,14 @@
     });
     obs.observe(document.body, { childList: true, subtree: true });
   }
+
+  window.__BR_GET_MCQ_FOR_ITEM = (projId, item) => {
+    const es = getES(projId);
+    return {
+      question: buildMcqQuestionLabel(item, es),
+      options: buildMcqOptions(item, es)
+    };
+  };
 
   window.BriefReadyI18n = Object.freeze({
     apply: (langCode, silent = false) => applyFullPageTranslation(langCode, silent),

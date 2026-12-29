@@ -1138,6 +1138,21 @@ def api_revoke_share_link(project_id: str, token: str, db: Session = Depends(get
     return {"revoked": True, "token": token}
 
 
+@router.get("/public/approval/{token}")
+def api_get_public_approval(token: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    link = db.scalars(select(ShareLink).where(ShareLink.token == token)).first()
+    if link is None:
+        raise NotFoundError("ApprovalLink", token)
+    return {
+        "brief": link.snapshot_payload,
+        "lock_hash": link.lock_hash,
+        "version_number": link.version_number,
+        "is_locked": link.is_locked,
+        "client_signer_name": link.client_signer_name if link.is_locked else None,
+        "signed_at": link.signed_at.isoformat() if link.signed_at else None,
+    }
+
+
 @router.post("/public/approval/{token}/submit")
 def api_submit_public_approval(
     token: str,

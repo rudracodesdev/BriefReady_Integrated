@@ -530,6 +530,11 @@
     const isClient = typeof document !== 'undefined' && document.body?.dataset?.brRole === 'client';
     const items = (proj?.items || []).filter((i) => i.status !== 'confirmed');
     const mcqs = items.slice(0, 8).map((it, idx) => {
+      const tailored = window.__BR_GET_MCQ_FOR_ITEM?.(proj.id, it);
+      if (tailored && Array.isArray(tailored.options) && tailored.options.length >= 2) {
+        const opts = tailored.options.map((o, oi) => /^[A-C]\)/i.test(String(o).trim()) ? o : `${String.fromCharCode(65 + oi)}) ${o}`);
+        return { n: idx + 1, label: it.label, prio: it.priority || (it.status === 'missing' ? 'P1' : 'P2'), q: tailored.question || it.label, opts };
+      }
       let opts = isClient
         ? ['A) Include at launch', 'B) Save for Phase 2', 'C) Custom preference (noted below)']
         : ['A) Include standard version in Phase 1', 'B) Defer to Phase 2 backlog', 'C) Custom answer (reply below)'];
@@ -549,7 +554,7 @@
         opts = isClient
           ? ['A) Starter budget tier', 'B) Standard full-scope tier', 'C) Fixed cap (amount + currency)']
           : ['A) Lean MVP tier', 'B) Standard full scope tier', 'C) Specific cap (reply amount + currency)'];
-      } else if (it.cat === 'VAGUE_WORD') {
+      } else if (it.cat === 'VAGUE_WORD' && /\b(modern|clean|theme|look|design|ui|professional|aesthetic|sleek)\b/i.test(`${it.label} ${it.quote || ''}`)) {
         q = isClient ? `What I mean by "${it.quote || it.label}":` : `What do you mean specifically by "${it.quote || it.label}"?`;
         opts = isClient
           ? ['A) Clean, bright & minimal look', 'B) Bold, modern & dark look', 'C) I will send 2–3 reference sites']
@@ -879,7 +884,7 @@
     const pii = maskPIIShield(text);
     if (!text.trim()) { bar.classList.add('is-hidden'); return; }
     bar.classList.remove('is-hidden');
-    bar.replaceChildren(
+    bar.replaceChildren(...[
       el('span', { className: 'stamp stamp-ink' }, `DOMAIN: ${dom.label}`),
       el('span', { className: 'stamp stamp-ink' }, `LANG: ${lang}`),
       el('span', { className: `stamp ${pii.total ? 'stamp-conf' : 'stamp-ink'}` },
@@ -912,11 +917,16 @@
         type: 'button',
         className: 'btn btn-sm btn-subtle',
         onClick: () => {
-          $('round3-result').textContent = `PRIVACY SHIELD PREVIEW (sent to AI):\n\n${pii.masked_text}\n\nEntities masked locally: ${JSON.stringify(pii.counts)}`;
+          const previewText = `PRIVACY SHIELD PREVIEW (sent to AI):\n\n${pii.masked_text}\n\nEntities masked locally: ${JSON.stringify(pii.counts)}`;
+          const r3 = $('round3-result');
+          if (r3) r3.textContent = previewText;
+          askModalForm('Privacy Shield — Redacted AI Payload', [
+            { name: 'payload', label: `MASKED PAYLOAD (${pii.total} ENTITIES SHIELDED)`, type: 'textarea', value: pii.masked_text }
+          ], 'Close');
           studio()?.toast('SHOWING REDACTED AI PAYLOAD');
         }
       }, 'Inspect AI Payload') : null
-    );
+    ].filter(Boolean));
   }
 
   async function syncV2FromBackend(proj) {
@@ -1016,7 +1026,7 @@
         onEnded: () => wave.classList.remove('is-playing')
       });
     }
-    panel.replaceChildren(
+    panel.replaceChildren(...[
       el('div', { className: 'row-between' },
         el('div', { className: 'btn-group' },
           el('span', { className: 'mono-label accent-text' }, '🎧 TIMESTAMPED VOICE-NOTE CITATIONS'),
@@ -1050,7 +1060,7 @@
             studio()?.toast(`REPLAYING ${seg.label}`);
           }
         }, `▶ ${seg.label}`)))
-    );
+    ].filter(Boolean));
   }
 
   function renderSourcesPanel() {
@@ -1490,11 +1500,14 @@
     const qPre = $('questions-pre');
     // Keep fresh plain backup whenever app.js re-rendered non-MCQ text (fixes stale text after tone/project switch!)
     if (qPre) {
-      const curText = qPre.textContent || '';
-      const isMcqSample = curText.includes('Quick A/B/C check') || curText.includes('BriefReady A/B/C Check') || curText.includes('Quick A/B/C clarifications') || curText.includes('Client Alignment Checklist');
-      if (!isMcqSample && curText.trim()) qPre.dataset.brPlainBackup = curText;
+      const curRaw = qPre.dataset.brRawCopy || qPre.textContent || '';
+      const isMcqSample = curRaw.includes('Quick A/B/C check') || curRaw.includes('BriefReady A/B/C Check') || curRaw.includes('Quick A/B/C clarifications') || curRaw.includes('Client Alignment Checklist');
+      if (!isMcqSample && curRaw.trim()) qPre.dataset.brPlainBackup = curRaw;
       if (!ps.mcqEnabled && qPre.dataset.brMcqActive === '1' && qPre.dataset.brPlainBackup) {
-        qPre.textContent = qPre.dataset.brPlainBackup;
+        const plain = qPre.dataset.brPlainBackup;
+        qPre.dataset.brRawCopy = plain;
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, plain, { compact: true });
+        else qPre.textContent = plain;
         qPre.dataset.brMcqActive = '0';
       }
     }
@@ -1513,11 +1526,17 @@
         el('button', {
           type: 'button',
           className: 'btn btn-sm btn-sky',
-          onClick: () => studio()?.copyText($('questions-pre')?.textContent || '', 'COPIED A/B/C QUESTIONS')
+          onClick: () => {
+            const qp = $('questions-pre');
+            studio()?.copyText(qp?.dataset?.brRawCopy || qp?.textContent || '', 'COPIED A/B/C QUESTIONS');
+          }
         }, 'Copy Tone Message')
       );
       if (ps.mcqEnabled && qPre) {
-        qPre.textContent = buildMcqMessage(proj);
+        const mcqRaw = buildMcqMessage(proj);
+        qPre.dataset.brRawCopy = mcqRaw;
+        if (window.BriefReadyMD) window.BriefReadyMD.render(qPre, mcqRaw, { compact: true });
+        else qPre.textContent = mcqRaw;
         qPre.dataset.brMcqActive = '1';
       }
     }
@@ -1572,7 +1591,9 @@
           ...(r.additions || []).map((a) => el('div', { className: 'br-src-row' },
             el('strong', {}, `${a.feature} ("${a.quote}")`),
             el('span', { className: 'stamp stamp-unc' }, a.effort || a.rough_effort || 'TBD'))),
-          el('div', { className: 'card-sub mono-copy', style: { whiteSpace: 'pre-wrap' } }, r.email || r.draft_replies?.email || ''),
+          window.BriefReadyMD
+            ? el('div', { className: 'card-sub' }, window.BriefReadyMD.toElement(r.email || r.draft_replies?.email || '', { compact: true }))
+            : el('div', { className: 'card-sub mono-copy', style: { whiteSpace: 'pre-wrap' } }, r.email || r.draft_replies?.email || ''),
           el('div', { className: 'btn-group' },
             el('button', { type: 'button', className: 'btn btn-sm btn-emerald', onClick: () => studio()?.copyText(r.whatsapp || r.draft_replies?.whatsapp || '', 'COPIED WHATSAPP CHANGE ORDER') }, 'Copy WhatsApp'),
             el('button', { type: 'button', className: 'btn btn-sm btn-sky', onClick: () => studio()?.copyText(r.email || r.draft_replies?.email || '', 'COPIED EMAIL CHANGE ORDER') }, 'Copy Email'))
@@ -1631,9 +1652,17 @@
     }
     const histEl = $('copilot-history');
     if (histEl) {
-      histEl.replaceChildren(...ps.chatHistory.slice(-6).map((m) => el('div', {
-        className: `br-chat-bubble ${m.role === 'user' ? 'br-chat-user' : 'br-chat-bot'}`
-      }, `${m.role === 'user' ? 'You: ' : 'Copilot: '}${m.text}`)));
+      histEl.replaceChildren(...ps.chatHistory.slice(-6).map((m) => {
+        const bubble = el('div', { className: `br-chat-bubble ${m.role === 'user' ? 'br-chat-user' : 'br-chat-bot'}` });
+        const prefix = el('strong', { className: 'br-chat-prefix' }, m.role === 'user' ? 'You' : 'Copilot');
+        const body = window.BriefReadyMD ? window.BriefReadyMD.toElement(m.text, { compact: true }) : el('span', {}, m.text);
+        bubble.append(prefix, body);
+        return bubble;
+      }));
+    }
+    const resEl = $('round3-chat-result');
+    if (resEl) {
+      resEl.classList.toggle('is-hidden', ps.chatHistory.length > 0 && resEl.textContent !== 'Thinking (Advisory Sandbox only)...');
     }
   }
 
@@ -1791,7 +1820,7 @@
       sealBox.textContent = `LOCKED & SIGNED by ${lockedInfo.client_signer_name} · SHA-256: ${initialHash}`;
     }
 
-    root.replaceChildren(
+    root.replaceChildren(...[
       el('div', { className: 'br-approval-hero' },
         el('div', { className: 'row-between' },
           el('span', { className: 'stamp stamp-accent' }, 'CLIENT APPROVAL PORTAL · ZERO LOGIN'),
@@ -1836,7 +1865,7 @@
         el('div', { className: 'grid-2' }, signerInp, emailInp),
         el('div', { className: 'btn-group' }, lockBtn, el('button', { type: 'button', className: 'btn btn-sky', onClick: () => window.print() }, 'Print / Save PDF')),
         statusArea)
-    );
+    ].filter(Boolean));
   }
 
   async function checkIncomingApprovalLink() {
@@ -2040,7 +2069,7 @@
           panel.classList.add('br-spotlight');
           setTimeout(() => panel.classList.remove('br-spotlight'), 2200);
         }
-      }, 220);
+      }, 320);
     };
     $('judge-mode-btn')?.addEventListener('click', jumpStress);
     $('hero-judge-btn')?.addEventListener('click', jumpStress);
@@ -2332,7 +2361,10 @@
         el('div', { className: 'row-between' },
           el('span', { className: 'stamp stamp-ink' }, `Client: ${data.detected_client_language || 'Auto'}`),
           el('span', { className: 'stamp stamp-conf' }, `Builder: ${data.builder_language || builderLang} (${data.engine || 'local'})`)),
-        el('div', { className: 'br-loc-section' }, el('strong', {}, 'Localized Brief: '), el('div', { className: 'mono-copy', style: { whiteSpace: 'pre-wrap' } }, data.localized_brief || data.result || '')),
+        el('div', { className: 'br-loc-section' }, el('strong', {}, 'Localized Brief: '),
+          window.BriefReadyMD
+            ? window.BriefReadyMD.toElement(data.localized_brief || data.result || '', { compact: true })
+            : el('div', { className: 'mono-copy', style: { whiteSpace: 'pre-wrap' } }, data.localized_brief || data.result || '')),
         qs.length ? el('div', { className: 'br-loc-section stack', style: { gap: '3px' } },
           el('strong', {}, 'Client-Language Questions:'),
           ...qs.map((q) => el('div', { className: 'mono-copy' }, `• ${q}`)),
@@ -2394,7 +2426,11 @@
           await studio().apiFetch(`/api/v1/projects/${proj.backendId}/copilot-history`, { method: 'POST', body: { role: 'bot', content: reply } });
         } catch { /* non-fatal */ }
       }
-      $('round3-chat-result').textContent = reply;
+      const crRes = $('round3-chat-result');
+      if (crRes) {
+        if (window.BriefReadyMD) window.BriefReadyMD.render(crRes, reply, { compact: true });
+        else crRes.textContent = reply;
+      }
       renderDesk5Extras();
     });
   }
